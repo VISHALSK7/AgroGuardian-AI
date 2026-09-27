@@ -334,23 +334,12 @@ const DiseaseDetectionPage = () => {
 
   const getImageUrl = () => {
     if (!result) return preview;
-    const base = API.defaults?.baseURL || "http://localhost:5000";
     const cb = `?t=${result._ts || Date.now()}`;
-    try {
-      const origin = new URL(base, window.location.href).origin;
-      if (viewMode === 'heatmap' && result.heatmap_url) {
-        return `${origin}${result.heatmap_url}${cb}`;
-      }
-      if (viewMode === 'localized' && result.localized_url) {
-        return `${origin}${result.localized_url}${cb}`;
-      }
-    } catch (e) {
-      if (viewMode === 'heatmap' && result.heatmap_url) {
-        return `http://localhost:5000${result.heatmap_url}${cb}`;
-      }
-      if (viewMode === 'localized' && result.localized_url) {
-        return `http://localhost:5000${result.localized_url}${cb}`;
-      }
+    if (viewMode === 'heatmap' && result.heatmap_url) {
+      return `${result.heatmap_url}${cb}`;
+    }
+    if (viewMode === 'localized' && result.localized_url) {
+      return `${result.localized_url}${cb}`;
     }
     return preview;
   };

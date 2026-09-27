@@ -295,7 +295,7 @@ const ChatbotPage = () => {
         const fd = new FormData();
         fd.append('image', attachments.find(a => a.type === 'image').file);
         fd.append('session_id', sessionId);
-        const res = await fetch('http://localhost:5000/api/chatbot/image', { method: 'POST', body: fd });
+        const res = await fetch('/api/chatbot/image', { method: 'POST', body: fd });
         const data = await res.json();
         if (data.success) addBot(data.data.explanation || data.data.message, { predictions: data.data.predictions || data.data.top_predictions, language: currentLanguage });
         else addBot('Failed to process the image. Please ensure it is a clear crop photo.');
@@ -304,12 +304,12 @@ const ChatbotPage = () => {
         fd.append('file', documentAttachment.file);
         fd.append('query', text || 'Analyze this uploaded file for my farm.');
         fd.append('session_id', sessionId);
-        const res = await fetch('http://localhost:5000/api/chatbot/file', { method: 'POST', body: fd });
+        const res = await fetch('/api/chatbot/file', { method: 'POST', body: fd });
         const data = await res.json();
         if (data.success) addBot(data.data.response, { language: data.data.language });
         else addBot('Failed to analyze the file. Try a clear image, text, or CSV file.');
       } else {
-        const res = await fetch('http://localhost:5000/api/chatbot/', {
+        const res = await fetch('/api/chatbot/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query: text, session_id: sessionId })

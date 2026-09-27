@@ -66,7 +66,7 @@ const VoicePlayer = ({ textToSpeak, label = 'Listen Result' }) => {
       // High-quality Backend TTS for Kannada and Hindi
       try {
         setIsPlaying(true);
-        const res = await fetch('http://localhost:5000/api/chatbot/tts', {
+        const res = await fetch('/api/chatbot/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

@@ -196,7 +196,7 @@ const AIMessage = ({ message, isStreaming }) => {
         
         isFetching[index] = true;
         try {
-          const res = await fetch('http://localhost:5000/api/chatbot/tts', {
+          const res = await fetch('/api/chatbot/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
