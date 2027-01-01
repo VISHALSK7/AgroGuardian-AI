@@ -1,0 +1,56 @@
+name: Auto-Deploy Backend to Hugging Face Space
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy-hf-space:
+    # Only runs when HF_TOKEN and HF_SPACE_REPO secrets are configured in GitHub repository settings
+    if: ${{ vars.HF_SPACE_REPO != '' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository with Git LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Prepare Space root from backend/
+        run: |
+          mkdir -p hf_space
+          cp -r backend/* hf_space/
+          rm -rf hf_space/venv hf_space/__pycache__ hf_space/logs hf_space/uploads
+          find hf_space -name "*_model_leakage_free.keras" -delete
+          cat << 'EOF' > hf_space/README.md
+          ---
+          title: AgroGuardian AI Backend
+          emoji: 🌱
+          colorFrom: green
+          colorTo: emerald
+          sdk: docker
+          app_port: 7860
+          ---
+          AgroGuardian AI Flask + TensorFlow API Server.
+          EOF
+
+      - name: Push backend to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
+        run: |
+          cd hf_space
+          git init
+          git lfs install
+          git lfs track "*.keras" "*.pkl" "*.h5" "*.joblib"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Deploy backend from commit ${{ github.sha }}"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" HEAD:main

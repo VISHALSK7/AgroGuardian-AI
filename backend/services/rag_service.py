@@ -9,11 +9,14 @@ load_dotenv()
 # Set up Gemini Key
 genai.configure(api_key=os.getenv("GEMINI_API_KEY", ""))
 
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 class RAGVectorStore:
     def __init__(self):
         self.documents = []
         self.embeddings = []
-        self.store_file = "ml_models/rag_store.json"
+        self.store_file = os.path.join(BASE_DIR, "ml_models", "rag_store.json")
         self._load_or_build_store()
 
     def _load_or_build_store(self):

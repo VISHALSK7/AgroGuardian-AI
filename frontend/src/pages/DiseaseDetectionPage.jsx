@@ -13,7 +13,7 @@ import { useCountUp } from '../hooks/useCountUp';
 import { useAppStore } from '../store/useAppStore';
 import toast from 'react-hot-toast';
 import VoicePlayer from '../components/ui/VoicePlayer';
-import API from '../services/api';
+import API, { resolveMediaUrl } from '../services/api';
 
 const log = console;
 
@@ -336,10 +336,10 @@ const DiseaseDetectionPage = () => {
     if (!result) return preview;
     const cb = `?t=${result._ts || Date.now()}`;
     if (viewMode === 'heatmap' && result.heatmap_url) {
-      return `${result.heatmap_url}${cb}`;
+      return `${resolveMediaUrl(result.heatmap_url)}${cb}`;
     }
     if (viewMode === 'localized' && result.localized_url) {
-      return `${result.localized_url}${cb}`;
+      return `${resolveMediaUrl(result.localized_url)}${cb}`;
     }
     return preview;
   };
@@ -1115,9 +1115,17 @@ const DiseaseDetectionPage = () => {
                           <div className="mt-2.5 p-3 rounded-xl border flex items-center gap-2.5 bg-amber-500/5 border-amber-500/20">
                             <AlertTriangle size={15} className="text-amber-400 flex-shrink-0" />
                             <div className="min-w-0 flex-1">
-                              <span className="text-[9px] font-extrabold text-amber-400 block uppercase tracking-wider">Secondary Possibility:</span>
+                              <span className="text-[9px] font-extrabold text-amber-400 block uppercase tracking-wider">
+                                {activeLanguage === 'kn' ? 'ದ್ವಿತೀಯ ಸಾಧ್ಯತೆ:' : activeLanguage === 'hi' ? 'द्वितीयक संभावना:' : 'Secondary Possibility:'}
+                              </span>
                               <span className="text-[12px] font-semibold text-white">{result.secondary_disease}</span>
-                              <p className="text-[10px] text-amber-200/50 mt-0.5">Visual markers show slight overlapping characteristics with this secondary condition.</p>
+                              <p className="text-[10px] text-amber-200/70 mt-0.5">
+                                {activeLanguage === 'kn' 
+                                  ? 'ದೃಶ್ಯ ಗುಣಲಕ್ಷಣಗಳು ಈ ದ್ವಿತೀಯ ಸ್ಥಿತಿಯೊಂದಿಗೆ ಸಣ್ಣ ಹೊಂದಾಣಿಕೆಯನ್ನು ತೋರಿಸುತ್ತವೆ.' 
+                                  : activeLanguage === 'hi' 
+                                  ? 'दृश्य लक्षण इस द्वितीयक स्थिति के साथ थोड़ा मेल खाते हैं।' 
+                                  : 'Visual markers show slight overlapping characteristics with this secondary condition.'}
+                              </p>
                             </div>
                           </div>
                         )}
@@ -1130,14 +1138,22 @@ const DiseaseDetectionPage = () => {
                         {/* Quick stats & Accuracies Grid */}
                         <div className="grid grid-cols-2 gap-2 mt-4">
                           <div className="p-2.5 rounded-lg border border-white/5" style={{ background: 'var(--ag-hover-bg)' }}>
-                            <p className="text-[8px] mb-0.5 uppercase font-extrabold tracking-wider" style={{ color: 'var(--ag-text-dim)' }}>Model Confidence</p>
+                            <p className="text-[8px] mb-0.5 uppercase font-extrabold tracking-wider" style={{ color: 'var(--ag-text-dim)' }}>
+                              {activeLanguage === 'kn' ? 'ಮಾದರಿ ವಿಶ್ವಾಸಾರ್ಹತೆ' : activeLanguage === 'hi' ? 'मॉडल विश्वसनीयता' : 'Model Confidence'}
+                            </p>
                             <p className="text-[14px] font-extrabold" style={{ color: '#22c55e' }}>{valAcc.toFixed(1)}%</p>
-                            <p className="text-[8px] mt-0.5" style={{ color: '#5f7564' }}>AI confidence on uploaded scan</p>
+                            <p className="text-[8px] mt-0.5" style={{ color: '#5f7564' }}>
+                              {activeLanguage === 'kn' ? 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಸ್ಕ್ಯಾನ್‌ನ AI ವಿಶ್ವಾಸಾರ್ಹತೆ' : activeLanguage === 'hi' ? 'अपलोड किए गए स्कैन पर एआई विश्वसनीयता' : 'AI confidence on uploaded scan'}
+                            </p>
                           </div>
                           <div className="p-2.5 rounded-lg border border-white/5" style={{ background: 'var(--ag-hover-bg)' }}>
-                            <p className="text-[8px] mb-0.5 uppercase font-extrabold tracking-wider" style={{ color: 'var(--ag-text-dim)' }}>Lab Model Benchmark</p>
+                            <p className="text-[8px] mb-0.5 uppercase font-extrabold tracking-wider" style={{ color: 'var(--ag-text-dim)' }}>
+                              {activeLanguage === 'kn' ? 'ಪ್ರಯೋಗಾಲಯ ಬೆಂಚ್‌ಮಾರ್ಕ್' : activeLanguage === 'hi' ? 'प्रयोगशाला बेंचमार्क' : 'Lab Model Benchmark'}
+                            </p>
                             <p className="text-[14px] font-extrabold" style={{ color: '#60a5fa' }}>{modelBenchmark.toFixed(1)}%</p>
-                            <p className="text-[8px] mt-0.5" style={{ color: '#5f7564' }}>Verified test dataset accuracy</p>
+                            <p className="text-[8px] mt-0.5" style={{ color: '#5f7564' }}>
+                              {activeLanguage === 'kn' ? 'ಪರಿಶೀಲಿಸಿದ ಪರೀಕ್ಷಾ ಡೇಟಾಸೆಟ್ ನಿಖರತೆ' : activeLanguage === 'hi' ? 'सत्यापित परीक्षण डेटासेट सटीकता' : 'Verified test dataset accuracy'}
+                            </p>
                           </div>
                         </div>
                       </>

@@ -47,20 +47,31 @@ def create_app() -> Flask:
     app.config["SECRET_KEY"] = cfg.SECRET_KEY
     app.config["MAX_CONTENT_LENGTH"] = cfg.MAX_CONTENT_LENGTH
 
-    # CORS
-    CORS(app, resources={r"/api/*": {
-        "origins": [
-            "http://localhost:5173", 
-            "http://localhost:5174", 
-            "http://127.0.0.1:5173", 
-            "http://127.0.0.1:5174"
-        ],
-        "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        "allow_headers": ["Content-Type", "Authorization"]
-    }})
+    # CORS (allow localhost + deployed frontends via CORS_ORIGINS env or cloud platforms)
+    env_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    allowed_origins = [
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+        r"https://.*\.vercel\.app",
+        r"https://.*\.netlify\.app",
+        r"https://.*\.hf\.space",
+        r"https://.*\.onrender\.com",
+        *env_origins,
+    ]
+    if os.getenv("CORS_ORIGINS", "").strip() == "*":
+        allowed_origins = "*"
+
+    CORS(app, resources={
+        r"/api/*": {"origins": allowed_origins},
+        r"/auth/*": {"origins": allowed_origins},
+        r"/uploads/*": {"origins": allowed_origins},
+    }, methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "Authorization"])
 
     # Routes
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
+    app.register_blueprint(auth_bp, url_prefix="/auth", name="auth_direct_bp")
     app.register_blueprint(predict_bp, url_prefix="/api")
     app.register_blueprint(weather_bp, url_prefix="/api/weather")
     app.register_blueprint(risk_bp, url_prefix="/api/risk")

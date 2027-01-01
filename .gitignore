@@ -1,4 +1,4 @@
-﻿# =============================================================
+# =============================================================
 # AgroGuardian AI — .gitignore
 # Covers: Flask/Python backend, Vite/Node frontend, ML models,
 #         secrets, logs, OS artifacts, and IDE files
@@ -81,6 +81,11 @@ celerybeat.pid
 *.pth
 *.pkl
 *.joblib
+
+# Allow active production models (tracked via Git LFS in .gitattributes)
+!backend/ml_models/ml_models/**/*.keras
+!backend/ml_models/ml_models/**/*.pkl
+*_model_leakage_free.keras
 
 # TensorFlow / TensorBoard logs
 logs/

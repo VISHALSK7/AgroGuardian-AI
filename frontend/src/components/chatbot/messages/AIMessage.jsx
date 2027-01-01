@@ -5,6 +5,7 @@ import MarkdownRenderer from './MarkdownRenderer';
 import { useAppStore } from '../../../store/useAppStore';
 import { translateEnglishWordsAndNumbers } from '../../../utils/translations';
 import { useTheme } from '../../../context/ThemeContext';
+import { API_BASE } from '../../../services/api';
 
 
 // Helper to strip markdown and emojis before speaking
@@ -156,12 +157,12 @@ const AIMessage = ({ message, isStreaming }) => {
     if (speakWithBrowser(cleanedText)) {
       return;
     }
-    
+
     // High-performance Just-In-Time (JIT) Sequential TTS Queue
     try {
       setIsSpeaking(true);
       setActiveSpeakingId(message.id);
-      
+
       // Split text into individual sentences (handles standard endings and Indian dandas U+0964)
       const rawSentences = cleanedText.match(/[^.!?।|:]+[.!?।|:]?\s*/g) || [cleanedText];
       const sentences = rawSentences.map(s => s.trim()).filter(s => s.length > 0);
@@ -193,10 +194,10 @@ const AIMessage = ({ message, isStreaming }) => {
       // Function to fetch a specific sentence chunk by index
       const fetchChunk = async (index) => {
         if (index >= sentences.length || isCancelled || audioObjects[index] || isFetching[index]) return;
-        
+
         isFetching[index] = true;
         try {
-          const res = await fetch('/api/chatbot/tts', {
+          const res = await fetch(`${API_BASE}/chatbot/tts`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -207,10 +208,10 @@ const AIMessage = ({ message, isStreaming }) => {
           if (!res.ok) throw new Error('TTS chunk failed');
           const blob = await res.blob();
           if (isCancelled) return;
-          
+
           audioObjects[index] = new Audio(URL.createObjectURL(blob));
           isFetching[index] = false;
-          
+
           // Trigger the queue in case the player was waiting for this chunk
           triggerPlayQueue();
         } catch (err) {
@@ -219,7 +220,7 @@ const AIMessage = ({ message, isStreaming }) => {
           // Fallback dummy to avoid getting stuck
           audioObjects[index] = {
             play: () => Promise.resolve(),
-            pause: () => {},
+            pause: () => { },
             paused: true,
             ended: true,
             addEventListener: (event, cb) => {
@@ -238,7 +239,7 @@ const AIMessage = ({ message, isStreaming }) => {
         if (anyPlaying) return;
 
         const nextAudio = audioObjects[currentPlayingIndex];
-        
+
         if (nextAudio) {
           // Play the chunk
           const playPromise = nextAudio.play ? nextAudio.play() : Promise.resolve();
@@ -247,7 +248,7 @@ const AIMessage = ({ message, isStreaming }) => {
             if (currentPlayingIndex + 1 < sentences.length) {
               fetchChunk(currentPlayingIndex + 1);
             }
-            
+
             // Set up onended event to advance to the next index
             const handleEnded = () => {
               currentPlayingIndex++;
@@ -263,7 +264,7 @@ const AIMessage = ({ message, isStreaming }) => {
                 setActiveSpeakingId(null);
               }
             };
-            
+
             if (nextAudio.onended !== undefined) {
               nextAudio.onended = handleEnded;
             } else if (nextAudio.addEventListener) {
@@ -402,7 +403,7 @@ const AIMessage = ({ message, isStreaming }) => {
         {/* Message Content Container */}
         <div className="flex flex-col gap-2">
           <div className="bg-[var(--ag-surface)] border border-[var(--ag-border)] rounded-[2rem] rounded-tl-none px-6 py-5 shadow-2xl relative">
-            
+
             {/* Diagnosis Predictions (Specific to AgroGuardian) */}
             {message.predictions && (
               <div className="mb-5 space-y-2.5">
@@ -422,7 +423,7 @@ const AIMessage = ({ message, isStreaming }) => {
                         </div>
                         {/* Glowing progress bar */}
                         <div className="w-full h-1.5 bg-[var(--ag-surface-high)] rounded-full overflow-hidden relative">
-                          <motion.div 
+                          <motion.div
                             className="h-full bg-gradient-to-r from-green-500 to-emerald-400 shadow-[0_0_8px_#22c55e]"
                             initial={{ width: 0 }}
                             animate={{ width: `${pct}%` }}

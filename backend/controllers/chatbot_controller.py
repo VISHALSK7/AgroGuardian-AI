@@ -1,5 +1,5 @@
-"""
-AgroGuardian AI — Chatbot Controller (FINAL PRODUCTION VERSION)
+﻿"""
+AgroGuardian AI â€” Chatbot Controller (FINAL PRODUCTION VERSION)
 """
 
 from flask import request, send_file
@@ -16,7 +16,7 @@ log = get_logger("ctrl.chatbot")
 
 
 # =========================================
-# 🔥 TEXT CHAT (UNCHANGED - WORKING)
+# ðŸ”¥ TEXT CHAT (UNCHANGED - WORKING)
 # =========================================
 def handle_chat():
     try:
@@ -46,7 +46,7 @@ def handle_chat():
         return success_response(result, "Chatbot response generated")
 
     except Exception as e:
-        log.error(f"❌ Chatbot error: {str(e)}")
+        log.error(f"âŒ Chatbot error: {str(e)}")
         return error_response("Chatbot failed", 500)
 
 
@@ -70,7 +70,7 @@ def handle_tts():
         )
 
     except Exception as e:
-        log.error(f"❌ TTS error: {str(e)}")
+        log.error(f"âŒ TTS error: {str(e)}")
         return error_response("Voice generation failed", 500)
 
 
@@ -129,12 +129,12 @@ def handle_chat_file():
         }, "File analyzed successfully")
 
     except Exception as e:
-        log.error(f"❌ File chat error: {str(e)}")
+        log.error(f"âŒ File chat error: {str(e)}")
         return error_response("File analysis failed", 500)
 
 
 # =========================================
-# 🔥 GET CHAT HISTORY
+# ðŸ”¥ GET CHAT HISTORY
 # =========================================
 def get_history():
     try:
@@ -154,7 +154,7 @@ def get_history():
         return success_response({"messages": history})
 
     except Exception as e:
-        log.error(f"❌ History error: {str(e)}")
+        log.error(f"âŒ History error: {str(e)}")
         return error_response("Failed to fetch history", 500)
 
 
@@ -181,16 +181,16 @@ def auto_detect_language(text):
     return "english"
 
 # =========================================
-# 🔥 IMAGE CHAT (MAIN AI FEATURE)
+# ðŸ”¥ IMAGE CHAT (MAIN AI FEATURE)
 # =========================================
 def handle_chat_image():
     try:
-        # 🔥 VALIDATION
+        # ðŸ”¥ VALIDATION
         if 'image' not in request.files:
             return error_response("No image uploaded", 400)
 
         file = request.files['image']
-        selected_crop = request.form.get("crop")  # 🔥 FROM DROPDOWN
+        selected_crop = request.form.get("crop")  # ðŸ”¥ FROM DROPDOWN
         query = request.form.get("query", "")
         lang = request.form.get("language")
         
@@ -198,29 +198,29 @@ def handle_chat_image():
         if not lang or lang.lower() in ["english", "en"]:
             lang = auto_detect_language(query)
 
-        log.info(f"📥 Chat Image received | Crop: {selected_crop} | Detected Lang: {lang}")
+        log.info(f"ðŸ“¥ Chat Image received | Crop: {selected_crop} | Detected Lang: {lang}")
 
-        # 🔥 MODEL PREDICTION
+        # ðŸ”¥ MODEL PREDICTION
         result = predict_disease(file, selected_crop)
         status = result.get("status")
         predictions = result.get("predictions", [])
 
         if status == "error":
-            log.error("❌ Prediction failed")
+            log.error("âŒ Prediction failed")
             return error_response("Image processing failed", 500)
 
-        # 🔥 VALIDATE LEAF (BLUR / CLUTTER CHECKED)
+        # ðŸ”¥ VALIDATE LEAF (BLUR / CLUTTER CHECKED)
         if status == "invalid":
-            log.warning("❌ Invalid image detected by CV image_analyzer")
+            log.warning("âŒ Invalid image detected by CV image_analyzer")
             message = result.get("message", "This does not appear to be a valid crop leaf image.")
             if lang != "english":
                 message = translate_text(message, lang)
             return success_response(build_invalid(message, predictions), "Invalid image")
 
-        # 🔥 VALIDATE CROP
+        # ðŸ”¥ VALIDATE CROP
         crop_match = validate_crop(predictions, selected_crop)
         if crop_match == "mismatch":
-            log.warning("⚠️ Crop mismatch")
+            log.warning("âš ï¸ Crop mismatch")
             message = f"Uploaded image does not match selected crop ({selected_crop})."
             if lang != "english":
                 message = translate_text(message, lang)
@@ -230,9 +230,9 @@ def handle_chat_image():
                 "predictions": predictions
             }, "Crop mismatch")
 
-        # 🔥 UNCERTAIN
+        # ðŸ”¥ UNCERTAIN
         if status == "uncertain":
-            log.warning("⚠️ Low confidence prediction")
+            log.warning("âš ï¸ Low confidence prediction")
             message = result.get("message", "Leaf detected but disease confidence is low.")
             if lang != "english":
                 message = translate_text(message, lang)
@@ -242,7 +242,7 @@ def handle_chat_image():
             response["secondary_disease"] = result.get("secondary_disease")
             return success_response(response, "Low confidence prediction")
 
-        # ✅ SUCCESS
+        # âœ… SUCCESS
         top = predictions[0]
         crop = result.get("crop")
         disease = result.get("disease")
@@ -250,12 +250,12 @@ def handle_chat_image():
         secondary_disease = result.get("secondary_disease")
         confidence_explanation = result.get("confidence_explanation")
 
-        log.info(f"✅ Prediction: {disease} ({confidence:.2f})")
+        log.info(f"âœ… Prediction: {disease} ({confidence:.2f})")
 
-        # 🔥 DISEASE INFO
+        # ðŸ”¥ DISEASE INFO
         disease_info = get_disease_info(disease)
 
-        # 🔥 AI EXPLANATION
+        # ðŸ”¥ AI EXPLANATION
         explanation = generate_disease_explanation(disease, lang)
 
         cure = disease_info["cure"]
@@ -279,7 +279,7 @@ def handle_chat_image():
         }, "Image analyzed successfully")
 
     except Exception as e:
-        log.error(f"❌ Chat Image error: {str(e)}")
+        log.error(f"âŒ Chat Image error: {str(e)}")
         return error_response("Image analysis failed", 500)
 
 
@@ -298,12 +298,8 @@ def handle_translate():
             return success_response({"translated": translated_list})
             
         if texts and isinstance(texts, dict):
-            translated_dict = {}
-            for k, v in texts.items():
-                if v and isinstance(v, str):
-                    translated_dict[k] = translate_text(v, language)
-                else:
-                    translated_dict[k] = v
+            from services.translation_service import translate_batch
+            translated_dict = translate_batch(texts, language)
             return success_response({"translated": translated_dict})
             
         if text:
@@ -313,6 +309,7 @@ def handle_translate():
         return error_response("text or texts is required", 400)
         
     except Exception as e:
-        log.error(f"❌ Translation error: {str(e)}")
+        log.error(f"âŒ Translation error: {str(e)}")
         return error_response("Translation failed", 500)
+
 

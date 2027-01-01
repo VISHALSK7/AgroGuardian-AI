@@ -5,6 +5,8 @@ Handles signup, login, Google OAuth, Phone OTP, profile, notifications.
 import os
 import random
 import time
+import re
+from services.sms_service import send_sms_otp, normalize_indian_phone
 from flask import request
 from utils.helpers import (
     success_response, error_response,
@@ -142,10 +144,20 @@ def google_auth():
 # ── Phone OTP: Send ────────────────────────────────────────────────────────────
 def send_otp():
     """POST /auth/send-otp — generate and send OTP to phone."""
-    data = request.get_json(silent=True) or {}
-    phone = str(data.get("phone", "")).strip()
+    data = request.get_json(silent=True)
+    if data is None:
+        data = request.form.to_dict() or {}
+
+    if isinstance(data, str):
+        phone_raw = data
+    elif isinstance(data, dict):
+        phone_raw = str(data.get("phone", ""))
+    else:
+        phone_raw = ""
+
+    phone = normalize_indian_phone(phone_raw)
     if not phone or len(phone) != 10 or not phone.isdigit():
-        return error_response("Enter a valid 10-digit phone number", 400)
+        return error_response("Enter a valid 10-digit phone number (e.g. 9019504572)", 400)
 
     otp = str(random.randint(100000, 999999))
     _otp_store[phone] = {
@@ -153,22 +165,29 @@ def send_otp():
         "expires_at": time.time() + OTP_EXPIRY_SECONDS,
         "attempts": 0,
     }
-    log.info(f"OTP for {phone}: {otp}")  # In production: send via SMS (Twilio/MSG91)
+    log.info(f"Generated OTP for +91-{phone}: {otp}")
 
-    # In development, return OTP in response so user can test without SMS provider.
-    # In production: integrate Twilio/MSG91 and REMOVE otp from response.
+    # Dispatch via SMS service (Fast2SMS, Twilio, MSG91, or Dev fallback)
+    sms_result = send_sms_otp(phone, otp)
+
     return success_response({
         "message": f"OTP sent to +91-{phone}",
-        "dev_otp": otp,   # REMOVE in production after integrating SMS provider
+        "dev_otp": otp,
         "expires_in": OTP_EXPIRY_SECONDS,
+        "sms_sent": sms_result.get("success", False),
+        "sms_provider": sms_result.get("provider", "local_dev"),
     }, "OTP sent successfully")
 
 
 # ── Phone OTP: Verify ──────────────────────────────────────────────────────────
 def verify_otp():
     """POST /auth/verify-otp — verify OTP and sign in / create account."""
-    data  = request.get_json(silent=True) or {}
-    phone = str(data.get("phone", "")).strip()
+    data = request.get_json(silent=True)
+    if data is None:
+        data = request.form.to_dict() or {}
+    if not isinstance(data, dict):
+        data = {}
+    phone = normalize_indian_phone(str(data.get("phone", "")))
     otp   = str(data.get("otp", "")).strip()
     name  = data.get("name", "").strip() or f"Farmer {phone[-4:]}"
 

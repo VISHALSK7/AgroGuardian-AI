@@ -6,7 +6,7 @@ import {
   Calendar, Award, CheckCircle, Globe,
 } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
-import { userService } from '../services/api';
+import { userService, resolveMediaUrl } from '../services/api';
 import api from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -14,7 +14,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from '../hooks/useTranslation';
 
 const stagger = { hidden: {}, visible: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } } };
-const fadeUp  = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 28 } } };
+const fadeUp = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 28 } } };
 
 /* ── Editable Field Row ── */
 const FieldRow = ({ icon: Icon, label, value, field, editing, onChange, type = 'text', readOnly }) => (
@@ -28,8 +28,10 @@ const FieldRow = ({ icon: Icon, label, value, field, editing, onChange, type = '
       {editing && field && !readOnly ? (
         <input type={type} value={value || ''} onChange={(e) => onChange(field, e.target.value)}
           className="text-sm rounded-lg outline-none w-full"
-          style={{ padding: '0.375rem 0.5rem', background: 'rgba(26,31,28,0.8)',
-            border: '1px solid rgba(34,197,94,0.3)', color: '#e8eee9' }} />
+          style={{
+            padding: '0.375rem 0.5rem', background: 'rgba(26,31,28,0.8)',
+            border: '1px solid rgba(34,197,94,0.3)', color: '#e8eee9'
+          }} />
       ) : (
         <p className="text-sm font-medium truncate" style={{ color: value ? '#c8d5ca' : '#4a6050' }}>
           {value || '—'}
@@ -56,31 +58,31 @@ const StatBadge = ({ icon: Icon, label, value, color = '#22c55e' }) => (
 
 const ProfilePage = () => {
   const { t, language } = useTranslation();
-  const navigate  = useNavigate();
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const { user, setUser, logout, setLanguage } = useAppStore();
 
-  const [editing, setEditing]     = useState(false);
-  const [loading, setLoading]     = useState(false);
-  const [fetching, setFetching]   = useState(true);
-  const [profile, setProfile]     = useState(null);
-  const [form, setForm]           = useState({ name: '', phone: '', location: '', bio: '', farm_size: '', crops: '', default_language: 'en' });
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
+  const [profile, setProfile] = useState(null);
+  const [form, setForm] = useState({ name: '', phone: '', location: '', bio: '', farm_size: '', crops: '', default_language: 'en' });
   const [avatarLoading, setAvatarLoading] = useState(false);
   const fileInputRef = useRef(null);
 
   const isLight = theme === 'light';
-  const cardBg  = isLight ? '#ffffff' : '#1c211e';
+  const cardBg = isLight ? '#ffffff' : '#1c211e';
   const cardBorder = isLight ? 'rgba(34,197,94,0.12)' : 'rgba(42,56,41,0.4)';
-  const textMain   = isLight ? '#152318' : '#e8eee9';
-  const textMuted  = isLight ? '#4a6b4e' : '#7a9080';
-  const textDim    = isLight ? '#6a8070' : '#6a8070';
-  const fieldBg    = isLight ? 'rgba(240,247,242,0.8)' : 'rgba(26,31,28,0.6)';
+  const textMain = isLight ? '#152318' : '#e8eee9';
+  const textMuted = isLight ? '#4a6b4e' : '#7a9080';
+  const textDim = isLight ? '#6a8070' : '#6a8070';
+  const fieldBg = isLight ? 'rgba(240,247,242,0.8)' : 'rgba(26,31,28,0.6)';
 
   useEffect(() => {
     (async () => {
       try {
         const res = await userService.getProfile();
-        const p   = res.data?.data?.user || {};
+        const p = res.data?.data?.user || {};
         setProfile(p);
         setForm({
           name: p.name || '', phone: p.phone || '',
@@ -103,7 +105,7 @@ const ProfilePage = () => {
     }
     setLoading(true);
     try {
-      const res  = await userService.updateProfile(form);
+      const res = await userService.updateProfile(form);
       const updated = res.data?.data?.user || {};
       setProfile(updated);
       setUser(updated);
@@ -190,13 +192,15 @@ const ProfilePage = () => {
             {/* Avatar */}
             <div className="relative inline-block mb-4">
               {src.avatar_url ? (
-                <img src={src.avatar_url} alt="Profile"
+                <img src={resolveMediaUrl(src.avatar_url)} alt="Profile"
                   className="w-24 h-24 rounded-2xl object-cover mx-auto"
                   style={{ border: '3px solid rgba(34,197,94,0.3)' }} />
               ) : (
                 <div className="w-24 h-24 rounded-2xl flex items-center justify-center text-4xl font-bold mx-auto"
-                  style={{ background: 'linear-gradient(135deg,#22c55e20,#16a34a20)',
-                    border: '3px solid rgba(34,197,94,0.3)', color: '#22c55e' }}>
+                  style={{
+                    background: 'linear-gradient(135deg,#22c55e20,#16a34a20)',
+                    border: '3px solid rgba(34,197,94,0.3)', color: '#22c55e'
+                  }}>
                   {src?.name?.[0]?.toUpperCase() || 'F'}
                 </div>
               )}
@@ -228,9 +232,9 @@ const ProfilePage = () => {
             <div className="rounded-xl p-3 space-y-2.5" style={{ background: isLight ? '#f0f7f2' : 'rgba(26,31,28,0.5)' }}>
               {[
                 { label: t('profile.memberSince') || 'Member Since', val: memberSince },
-                { label: t('profile.accountId') || 'Account ID',   val: String(src?._id || src?.id || 'N/A').slice(0, 12) + '...' },
-                { label: t('profile.farmLocation') || 'Farm Location',val: form.location || '—' },
-                { label: t('profile.farmSize') || 'Farm Size',    val: form.farm_size ? `${form.farm_size} ${t('profile.acres') || 'acres'}` : '—' },
+                { label: t('profile.accountId') || 'Account ID', val: String(src?._id || src?.id || 'N/A').slice(0, 12) + '...' },
+                { label: t('profile.farmLocation') || 'Farm Location', val: form.location || '—' },
+                { label: t('profile.farmSize') || 'Farm Size', val: form.farm_size ? `${form.farm_size} ${t('profile.acres') || 'acres'}` : '—' },
               ].map(({ label, val }) => (
                 <div key={label} className="flex justify-between items-center text-xs">
                   <span style={{ color: textDim }}>{label}</span>
@@ -263,9 +267,9 @@ const ProfilePage = () => {
               </div>
               <p className="text-sm font-bold" style={{ color: textMain }}>{t('profile.personalInfo') || 'Personal Information'}</p>
             </div>
-            <FieldRow icon={User}   label={t('fullName') || 'Full Name'}     value={form.name}     field="name"     editing={editing} onChange={handleFieldChange} />
-            <FieldRow icon={Mail}   label={t('email') || 'Email Address'} value={src?.email}    readOnly />
-            <FieldRow icon={Phone}  label={t('phone') || 'Phone Number'}  value={form.phone}    field="phone"    editing={editing} onChange={handleFieldChange} type="tel" />
+            <FieldRow icon={User} label={t('fullName') || 'Full Name'} value={form.name} field="name" editing={editing} onChange={handleFieldChange} />
+            <FieldRow icon={Mail} label={t('email') || 'Email Address'} value={src?.email} readOnly />
+            <FieldRow icon={Phone} label={t('phone') || 'Phone Number'} value={form.phone} field="phone" editing={editing} onChange={handleFieldChange} type="tel" />
             <FieldRow icon={MapPin} label={t('profile.farmLocation') || 'Location / Village'} value={form.location} field="location" editing={editing} onChange={handleFieldChange} />
             <div className="flex items-center gap-4 py-3.5 border-b border-white/5 last:border-0">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
@@ -307,8 +311,8 @@ const ProfilePage = () => {
               </div>
               <p className="text-sm font-bold" style={{ color: textMain }}>{t('profile.farmDetails') || 'Farm Details'}</p>
             </div>
-            <FieldRow icon={Activity} label={t('profile.farmSizeAcres') || 'Farm Size (acres)'}  value={form.farm_size} field="farm_size" editing={editing} onChange={handleFieldChange} type="number" />
-            <FieldRow icon={Leaf}     label={t('profile.primaryCrops') || 'Primary Crops'}      value={form.crops}     field="crops"     editing={editing} onChange={handleFieldChange} />
+            <FieldRow icon={Activity} label={t('profile.farmSizeAcres') || 'Farm Size (acres)'} value={form.farm_size} field="farm_size" editing={editing} onChange={handleFieldChange} type="number" />
+            <FieldRow icon={Leaf} label={t('profile.primaryCrops') || 'Primary Crops'} value={form.crops} field="crops" editing={editing} onChange={handleFieldChange} />
             {/* Bio */}
             <div className="pt-3.5">
               <div className="flex items-center gap-2 mb-2">
@@ -323,8 +327,10 @@ const ProfilePage = () => {
                       onChange={(e) => handleFieldChange('bio', e.target.value)}
                       placeholder={t('profile.bioPlaceholder') || "Tell us about your farm, crops, experience..."}
                       className="w-full text-sm rounded-lg outline-none resize-none"
-                      style={{ padding: '0.5rem', background: 'rgba(26,31,28,0.8)',
-                        border: '1px solid rgba(34,197,94,0.3)', color: '#e8eee9' }} />
+                      style={{
+                        padding: '0.5rem', background: 'rgba(26,31,28,0.8)',
+                        border: '1px solid rgba(34,197,94,0.3)', color: '#e8eee9'
+                      }} />
                   ) : (
                     <p className="text-sm" style={{ color: form.bio ? '#c8d5ca' : '#4a6050' }}>
                       {form.bio || t('profile.noBio') || 'No bio yet. Click Edit to add one.'}
@@ -347,7 +353,7 @@ const ProfilePage = () => {
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               {[
-                { label: t('profile.accountId') || 'Account ID',   val: String(src?._id || src?.id || 'N/A').slice(0, 20) + '...', icon: Shield },
+                { label: t('profile.accountId') || 'Account ID', val: String(src?._id || src?.id || 'N/A').slice(0, 20) + '...', icon: Shield },
                 { label: t('profile.loginMethod') || 'Login Method', val: src?.google_id ? 'Google OAuth' : src?.phone ? 'Phone OTP' : 'Email & Password', icon: CheckCircle },
                 { label: t('profile.memberSince') || 'Member Since', val: memberSince, icon: Calendar },
                 { label: t('profile.accountRole') || 'Account Role', val: src?.role === 'farmer' || !src?.role ? (t('Farmer') || 'Farmer') : src?.role, icon: Award },

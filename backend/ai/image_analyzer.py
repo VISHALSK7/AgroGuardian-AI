@@ -1,3 +1,4 @@
+import os
 import tensorflow as tf
 import numpy as np
 from PIL import Image
@@ -6,21 +7,22 @@ import cv2
 from config import get_config
 
 config = get_config()
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # 🔥 MODELS & LABELS
 MODEL_CACHE = {}
 MODEL_PATHS = {
-    "apple": "ml_models/ml_models/apple/apple_model_best.keras",
-    "corn": "ml_models/ml_models/corn/corn_model_best.keras",
-    "grape": "ml_models/ml_models/grape/grape_model_best.keras",
-    "mango": "ml_models/ml_models/mango/mango_model_best.keras"
+    "apple": os.path.join(BASE_DIR, "ml_models/ml_models/apple/apple_model_best.keras"),
+    "corn": os.path.join(BASE_DIR, "ml_models/ml_models/corn/corn_model_best.keras"),
+    "grape": os.path.join(BASE_DIR, "ml_models/ml_models/grape/grape_model_best.keras"),
+    "mango": os.path.join(BASE_DIR, "ml_models/ml_models/mango/mango_model_best.keras")
 }
 
 LABEL_PATHS = {
-    "apple": "ml_models/ml_models/apple/apple_model_labels.json",
-    "corn": "ml_models/ml_models/corn/corn_model_labels.json",
-    "grape": "ml_models/ml_models/grape/grape_model_labels.json",
-    "mango": "ml_models/ml_models/mango/mango_model_labels.json"
+    "apple": os.path.join(BASE_DIR, "ml_models/ml_models/apple/apple_model_labels.json"),
+    "corn": os.path.join(BASE_DIR, "ml_models/ml_models/corn/corn_model_labels.json"),
+    "grape": os.path.join(BASE_DIR, "ml_models/ml_models/grape/grape_model_labels.json"),
+    "mango": os.path.join(BASE_DIR, "ml_models/ml_models/mango/mango_model_labels.json")
 }
 
 def get_model_and_labels(crop_type):

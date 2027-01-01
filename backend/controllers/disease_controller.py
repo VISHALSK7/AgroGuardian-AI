@@ -1,9 +1,10 @@
 from flask import request, jsonify
 from services.disease_service import predict_disease
 from werkzeug.utils import secure_filename
+from config import get_config
 import os
 
-UPLOAD_FOLDER = "uploads"
+UPLOAD_FOLDER = get_config().UPLOAD_DIR
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 def detect_disease():

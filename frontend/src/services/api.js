@@ -1,7 +1,23 @@
 import axios from 'axios';
 
+export const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+
+export const resolveMediaUrl = (path) => {
+  if (!path) return '';
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  if (/^https?:\/\//i.test(API_BASE)) {
+    try {
+      return `${new URL(API_BASE).origin}${cleanPath}`;
+    } catch {
+      return cleanPath;
+    }
+  }
+  return cleanPath;
+};
+
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: API_BASE,
   timeout: 60000,
   headers: { 'Content-Type': 'application/json' },
 });
@@ -72,8 +88,8 @@ export const authService = {
   login: (data) => API.post('/auth/login', data),
   signup: (data) => API.post('/auth/signup', data),
   googleAuth: (credential) => API.post('/auth/google', { credential }),
-  sendOtp: (data) => API.post('/auth/send-otp', data),
-  verifyOtp: (data) => API.post('/auth/verify-otp', data),
+  sendOtp: (data) => API.post('/auth/send-otp', typeof data === 'object' ? data : { phone: data }),
+  verifyOtp: (phoneOrData, otp) => API.post('/auth/verify-otp', typeof phoneOrData === 'object' ? phoneOrData : { phone: phoneOrData, otp }),
   getProfile: () => API.get('/auth/profile'),
   updateProfile: (data) => API.put('/auth/profile', data),
 };

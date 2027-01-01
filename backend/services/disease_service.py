@@ -480,7 +480,7 @@ Respond ONLY in a valid JSON format with the following keys:
 }}
 """
         print(f"[Gemini Consensus] Calling Gemini Multimodal Vision for {crop.upper()}...")
-        model_name = "gemini-2.5-flash"
+        model_name = "gemini-3.8-flash"
         model = genai.GenerativeModel(model_name=model_name)
         
         response = model.generate_content([prompt, pil_img], request_options={"timeout": 30.0})
@@ -952,177 +952,221 @@ def get_recommended_schemes_for_disease(crop, disease_name, lang="en", severity_
         "mango_healthy": ["PM-KISAN Samman Nidhi", "Kisan Credit Card (KCC)", "Soil Health Card Scheme"]
     }
     
-    # Extract specific target schemes for this disease
-    target_schemes = mapping.get(dis_clean, [])
-    if not target_schemes:
+    scheme_names = ["PM-KISAN Samman Nidhi", "PM Fasal Bima Yojana", "Kisan Credit Card (KCC)"] # Default
+    
+    # Match disease
+    if dis_clean in mapping:
+        scheme_names = mapping[dis_clean]
+    else:
         for k, val in mapping.items():
             if k in dis_clean or dis_clean in k:
-                target_schemes = val
+                scheme_names = val
                 break
-    if not target_schemes:
-        target_schemes = ["PM-KISAN Samman Nidhi", "PM Fasal Bima Yojana", "Kisan Credit Card (KCC)"]
-
-    # Catalog of all 13 national and state schemes with verified details
-    fallbacks = {
-        "PM-KISAN Samman Nidhi": {
-            "name": "PM-KISAN Samman Nidhi",
-            "name_kn": "ಪಿಎಂ-ಕಿಸಾನ್ ಸಮ್ಮಾನ್ ನಿಧಿ",
-            "name_hi": "पीएम-किसान सम्मान निधि",
-            "description": "Direct income support of ₹6,000 per year to all landholding farmer families to help them purchase agricultural inputs.",
-            "description_kn": "ಎಲ್ಲಾ ಭೂಹಿಡುವಳಿ ರೈತ ಕುಟುಂಬಗಳಿಗೆ ಕೃಷಿ ಒಳಹರಿವುಗಳನ್ನು ಖರೀದಿಸಲು ಸಹಾಯ ಮಾಡಲು ವರ್ಷಕ್ಕೆ ₹6,000 ನೇರ ಆದಾಯ ಬೆಂಬಲ.",
-            "description_hi": "सभी भूमिधारक किसान परिवारों को कृषि आदान खरीदने में मदद के लिए प्रति वर्ष ₹6,000 की प्रत्यक्ष आय सहायता।",
-            "benefit": "₹6,000 per year, distributed in three equal installments of ₹2,000 directly into the farmer's bank account.",
-            "benefit_kn": "ವರ್ಷಕ್ಕೆ ₹6,000, ತಲಾ ₹2,000 ಮೂರು ಕಂತುಗಳಲ್ಲಿ ರೈತರ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಜಮೆಯಾಗುತ್ತದೆ.",
-            "benefit_hi": "प्रति वर्ष ₹6,000, ₹2,000 की three समान किश्तों में सीधे किसान के बैंक खाते में वितरित।",
-            "url": "https://pmkisan.gov.in"
-        },
-        "PM Fasal Bima Yojana": {
-            "name": "PM Fasal Bima Yojana",
-            "name_kn": "ಪಿಎಂ ಫಸಲ್ ಬಿಮಾ ಯೋಜನೆ",
-            "name_hi": "पीएम फसल बीमा योजना",
-            "description": "Comprehensive crop insurance scheme providing financial support to farmers suffering crop loss due to natural calamities, pests, and diseases.",
-            "description_kn": "ನೈಸರ್ಗಿಕ ವಿಕೋಪಗಳು, ಕೀಟಗಳು ಮತ್ತು ರೋಗಗಳಿಂದ ಬೆಳೆ ನಷ್ಟವನ್ನು ಅನುಭವಿಸುವ ರೈತರಿಗೆ ಆರ್ಥಿಕ ಬೆಂಬಲ ನೀಡುವ ಸಮಗ್ರ ಬೆಳೆ ವಿಮೆ.",
-            "description_hi": "प्राकृतिक आपदाओं, कीटों और बीमारियों के कारण फसल के नुकसान से पीड़ित किसानों को वित्तीय सहायता प्रदान करने वाली व्यापक फसल बीमा योजना।",
-            "benefit": "Financial compensation and insurance coverage up to ₹2,00,000 per hectare for notified food and oilseed crops.",
-            "benefit_kn": "ಅಧಿಸೂಚಿತ ಆಹಾರ ಮತ್ತು ಎಣ್ಣೆಕಾಳು ಬೆಳೆಗಳಿಗೆ ಪ್ರತಿ ಹೆಕ್ಟೇರ್‌ಗೆ ₹2,00,000 ವರೆಗೆ ವಿಮಾ ರಕ್ಷಣೆ ಮತ್ತು ಆರ್ಥಿಕ ಪರಿಹಾರ.",
-            "benefit_hi": "अधिसूचित खाद्य और तिलहन फसलों के लिए प्रति हेक्टेयर ₹2,00,000 तक का वित्तीय मुआवजा और बीमा कवरेज।",
-            "url": "https://pmfby.gov.in"
-        },
-        "Kisan Credit Card (KCC)": {
-            "name": "Kisan Credit Card (KCC)",
-            "name_kn": "ಕಿಸಾನ್ ಕ್ರೆಡಿಟ್ ಕಾರ್ಡ್ (KCC)",
-            "name_hi": "किसान क्रेडिट कार्ड (KCC)",
-            "description": "Provides farmers with timely and hassle-free access to short-term credit for cultivation, crop production, and maintenance needs.",
-            "description_kn": "ಕೃಷಿ, ಬೆಳೆ ಉತ್ಪಾದನೆ ಮತ್ತು ನಿರ್ವಹಣೆಗಾಗಿ ರೈತರಿಗೆ ಸಕಾಲಿಕ ಮತ್ತು ಜಗಳ-ಮುಕ್ತ ಅಲ್ಪಾವಧಿ ಸಾಲದ ಸೌಲಭ್ಯವನ್ನು ಒದಗಿಸುತ್ತದೆ.",
-            "description_hi": "किसानों को खेती, फसल उत्पादन और रखरखाव की जरूरतों के लिए समय पर परेशानी मुक्त अल्पकालिक ऋण सुविधा प्रदान करता है।",
-            "benefit": "Revolving credit limit up to ₹3,00,000 at a subsidized interest rate of 4% per annum upon prompt repayment.",
-            "benefit_kn": "ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಮರುಪಾವತಿಸಿದಾಗ ವಾರ್ಷಿಕ 4% ರಿಯಾಯಿತಿ ಬಡ್ಡಿದರದಲ್ಲಿ ₹3,00,000 ವರೆಗೆ ಸಾಲದ ಮಿತಿ.",
-            "benefit_hi": "समय पर पुनर्भुगतान करने पर केवल 4% की रियायती वार्षिक ब्याज दर पर ₹3,00,000 तक की परिक्रामी ऋण सीमा।",
-            "url": "https://www.pmkisan.gov.in"
-        },
-        "PMKSY – Per Drop More Crop": {
-            "name": "PMKSY – Per Drop More Crop",
-            "name_kn": "ಪಿಎಂಕೆಎಸ್‌ವೈ – ಪ್ರತಿ ಹನಿಗೆ ಹೆಚ್ಚು ಬೆಳೆ",
-            "name_hi": "पीएमकेएसवाई – प्रति बूंद अधिक फसल",
-            "description": "Focuses on improving water use efficiency at the farm level through modern micro-irrigation technologies like drip and sprinkler systems.",
-            "description_kn": "ಹನಿ ಮತ್ತು ಸಿಂಪಡಿಸುವಿಕೆಯಂತಹ ಆಧುನಿಕ ಸೂಕ್ಷ್ಮ ನೀರಾವರಿ ತಂತ್ರಜ್ಞಾನಗಳ ಮೂಲಕ ಕೃಷಿ ಮಟ್ಟದಲ್ಲಿ ನೀರಿನ ಬಳಕೆಯ ದಕ್ಷತೆಯನ್ನು ಸುಧಾರಿಸುತ್ತದೆ.",
-            "description_hi": "ड्रिप और स्प्रिंकलर जैसी आधुनिक सूक्ष्म सिंचाई प्रौद्योगिकियों के माध्यम से खेत के स्तर पर जल उपयोग दक्षता में सुधार लाने पर केंद्रित।",
-            "benefit": "Subsidy of up to 90% of the total installation cost of drip and sprinkler irrigation systems for small and marginal farmers.",
-            "benefit_kn": "ಸಣ್ಣ ಮತ್ತು ಅತಿ ಸಣ್ಣ ರೈತರಿಗೆ ಹನಿ ಮತ್ತು ಸಿಂಪರಣಾ ನೀರಾವರಿ ಘಟಕಗಳ ಅಳವಡಿಕೆ ವೆಚ್ಚದ ಮೇಲೆ ಶೇಕಡಾ 90 ರವರೆಗೆ ಸಬ್ಸಿಡಿ.",
-            "benefit_hi": "छोटे और सीमांत किसानों के लिए ड्रिप और स्प्रिंकलर सिंचाई प्रणालियों की कुल स्थापना लागत का 90% तक का अनुदान।",
-            "url": "https://pmksy.gov.in"
-        },
-        "National Horticulture Mission (NHM)": {
-            "name": "National Horticulture Mission (NHM)",
-            "name_kn": "ರಾಷ್ಟ್ರೀಯ ತೋಟಗಾರಿಕಾ ಮಿಷನ್ (NHM)",
-            "name_hi": "राष्ट्रीय बागवानी मिशन (NHM)",
-            "description": "Promotes holistic growth of the horticulture sector, including fruits, vegetables, root and tuber crops, mushrooms, spices, and flowers.",
-            "description_kn": "ಹಣ್ಣುಗಳು, ತರಕಾರಿಗಳು, ಮಸಾಲೆ ಪದಾರ್ಥಗಳು ಮತ್ತು ಹೂವುಗಳು ಸೇರಿದಂತೆ ತೋಟಗಾರಿಕಾ ಕ್ಷೇತ್ರದ ಸಮಗ್ರ ಬೆಳವಣಿಗೆಯನ್ನು ಉತ್ತೇಜಿಸುತ್ತದೆ.",
-            "description_hi": "बागवानी क्षेत्र के समग्र विकास को बढ़ावा देता है, जिसमें फल, सब्जियां, मसाले और फूल शामिल हैं।",
-            "benefit": "Up to 50% financial subsidy for establishing new orchards, nursery setups, protected cultivation (polyhouses), and cold storage.",
-            "benefit_kn": "ಹೊಸ ತೋಟಗಳು, ನರ್ಸರಿಗಳು, ಸಂರಕ್ಷಿತ ಬೇಸಾಯ (ಪಾಲಿಹೌಸ್) ಮತ್ತು ಶೀತಲ ಶೇಖರಣಾ ಘಟಕಗಳ ಸ್ಥಾಪನೆಗೆ 50% ವರೆಗೆ ಆರ್ಥಿಕ ಸಹಾಯಧನ.",
-            "benefit_hi": "नए बागों की स्थापना, नर्सरी व्यवस्था, संरक्षित खेती (पॉलीहाउस) और कोल्ड स्टोरेज की स्थापना के लिए 50% तक वित्तीय सहायता।",
-            "url": "https://midh.gov.in/nhm.html"
-        },
-        "Weather-Based Crop Insurance Scheme (WBCIS)": {
-            "name": "Weather-Based Crop Insurance Scheme (WBCIS)",
-            "name_kn": "ಹವಾಮಾನ-ಆಧಾರಿತ ಬೆಳೆ ವಿಮಾ ಯೋಜನೆ (WBCIS)",
-            "name_hi": "मौसम-आधारित फसल बीमा योजना (WBCIS)",
-            "description": "Provides insurance payouts to farmers based on adverse weather indices like excess rainfall, heatwaves, or high humidity triggering diseases.",
-            "description_kn": "ಅತಿಯಾದ ಮಳೆ, ತಾಪಮಾನ ಅಥವಾ ಹೆಚ್ಚಿನ ಆರ್ದ್ರತೆಯಿಂದ ರೋಗಗಳು ಹರಡುವಂತಹ ಪ್ರತಿಕೂಲ ಹವಾಮಾನ ಸೂಚ್ಯಂಕಗಳ ಆಧಾರದ ಮೇಲೆ ವಿಮಾ ಪರಿಹಾರ ನೀಡುತ್ತದೆ.",
-            "description_hi": "अत्यधिक वर्षा, गर्मी या उच्च आर्द्रता से होने वाली बीमारियों जैसे प्रतिकूल मौसम मापदंडों के आधार पर किसानों को बीमा दावा भुगतान प्रदान करता है।",
-            "benefit": "Compensates farmers for yield losses calculated using weather deviation data from local automated weather stations.",
-            "benefit_kn": "ಸ್ಥಳೀಯ ಹವಾಮಾನ ಕೇಂದ್ರಗಳಿಂದ ಪಡೆದ ಅಂಕಿಅಂಶಗಳ ಆಧಾರದ ಮೇಲೆ ಇಳುವರಿ ನಷ್ಟಕ್ಕೆ ಪರಿಹಾರ ನೀಡಲಾಗುತ್ತದೆ.",
-            "benefit_hi": "स्थानीय स्वचालित मौसम स्टेशनों के मौसम विचलन डेटा का उपयोग करके गणना किए गए उपज नुकसान की भरपाई करता है।",
-            "url": "https://pmfby.gov.in"
-        },
-        "Integrated Pest Management (IPM) Promotion Scheme": {
-            "name": "Integrated Pest Management (IPM) Promotion Scheme",
-            "name_kn": "ಸಮಗ್ರ ಕೀಟ ನಿರ್ವಹಣೆ (IPM) ಪ್ರೋತ್ಸಾಹ ಯೋಜನೆ",
-            "name_hi": "एकीकृत कीट प्रबंधन (IPM) संवर्धन योजना",
-            "description": "Promotes eco-friendly pest and disease control through biological agents, pheromone traps, and bio-pesticides to minimize chemical use.",
-            "description_kn": "ರಾಸಾಯನಿಕಗಳ ಬಳಕೆಯನ್ನು ಕಡಿಮೆ ಮಾಡಲು ಜೈವಿಕ ನಿಯಂತ್ರಣ, ಫೆರೋಮೋನ್ ಬಲೆಗಳು ಮತ್ತು ಜೈವಿಕ ಕೀಟನಾಶಕಗಳ ಬಳಕೆಯನ್ನು ಉತ್ತೇಜಿಸುತ್ತದೆ.",
-            "description_hi": "रासायनिक दवाओं को कम करने के लिए जैविक घटकों, फेरोमोन ट्रैप और बायो-पेस्टीसाइड्स के उपयोग को बढ़ावा देकर कीटों पर नियंत्रण।",
-            "benefit": "Provides 50% financial subsidy on biological inputs, neem-based sprays, pheromone traps, and biological control agents.",
-            "benefit_kn": "ಜೈವಿಕ ಒಳಹರಿವು, ಬೇವಿನ ಕೀಟನಾಶಕ, ಫೆರೋಮೋನ್ ಬಲೆಗಳು ಮತ್ತು ಜೈವಿಕ ನಿಯಂತ್ರಣ ಕಾರಕಗಳ ಮೇಲೆ 50% ರಿಯಾಯಿತಿ ಸೌಲಭ್ಯ ನೀಡುತ್ತದೆ.",
-            "benefit_hi": "जैविक इनपुट, नीम आधारित स्प्रे, फेरोमोन ट्रैप और जैविक नियंत्रण एजेंटों पर 50% वित्तीय सब्सिडी प्रदान करता है।",
-            "url": "https://dacfw.nic.in"
-        },
-        "National Horticulture Board (NHB) Subsidy": {
-            "name": "National Horticulture Board (NHB) Subsidy",
-            "name_kn": "ರಾಷ್ಟ್ರೀಯ ತೋಟಗಾರಿಕಾ ಮಂಡಳಿ (NHB) ಸಬ್ಸಿಡಿ",
-            "name_hi": "राष्ट्रीय बागवानी बोर्ड (NHB) सब्सिडी",
-            "description": "Aims to develop commercial horticulture, improve post-harvest management, and establish cold chain infrastructures across India.",
-            "description_kn": "ವಾಣಿಜ್ಯ ತೋಟಗಾರಿಕೆಯನ್ನು ಉತ್ತೇಜಿಸಲು, ಕೊಯ್ಲಿನ ನಂತರದ ನಿರ್ವಹಣೆ ಮತ್ತು ಕೋಲ್ಡ್ ಚೈನ್ ಮೂಲಸೌಕರ್ಯಗಳನ್ನು ಅಭಿವೃದ್ಧಿಪಡಿಸಲು ನೆರವು ನೀಡುತ್ತದೆ.",
-            "description_hi": "व्यावसायिक बागवानी विकास, कटाई के बाद के प्रबंधन और कोल्ड चेन इंफ्रास्ट्रक्चर के निर्माण में मदद करता है।",
-            "benefit": "Provides capital investment subsidy of 40% to 50% for commercial horticulture projects up to ₹30,00,000.",
-            "benefit_kn": "₹30,00,000 ವರೆಗಿನ ವಾಣಿಜ್ಯ ತೋಟಗಾರಿಕೆ ಯೋಜನೆಗಳಿಗೆ 40 ರಿಂದ 50 ರಷ್ಟು ಬಂಡವಾಳ ಹೂಡಿಕೆ ಸಬ್ಸಿಡಿ ನೀಡುತ್ತದೆ.",
-            "benefit_hi": "₹30,00,000 तक के व्यावसायिक बागवानी प्रोजेक्ट्स के लिए 40% से 50% की पूंजी निवेश सब्सिडी प्रदान करता है।",
-            "url": "https://nhb.gov.in"
-        },
-        "Soil Health Card Scheme": {
-            "name": "Soil Health Card Scheme",
-            "name_kn": "ಮಣ್ಣಿನ ಆರೋಗ್ಯ ಕಾರ್ಡ್ ಯೋಜನೆ",
-            "name_hi": "मृदा स्वास्थ्य कार्ड योजना",
-            "description": "Assesses soil nutrient status and provides farmers with customized fertilizer and soil conditioner dosage recommendations.",
-            "description_kn": "ಮಣ್ಣಿನ ಪೋಷಕಾಂಶಗಳ ಸ್ಥಿತಿಯನ್ನು ಪರೀಕ್ಷಿಸಿ ಕಸ್ಟಮೈಸ್ ಮಾಡಿದ ಗೊಬ್ಬರ ಮತ್ತು ಪೋಷಕಾಂಶಗಳ ಬಳಕೆಯ ಮಾರ್ಗದರ್ಶನ ನೀಡುತ್ತದೆ.",
-            "description_hi": "मिट्टी के पोषक तत्वों की स्थिति की जांच करता है और किसानों को अनुकूलित उर्वरक खुराक की सिफारिश प्रदान करता है।",
-            "benefit": "Provides free soil testing once every 2 years and a printed health card detailing corrective nutrient measures.",
-            "benefit_kn": "ಪ್ರತಿ 2 ವರ್ಷಗಳಿಗೊಮ್ಮೆ ಉಚಿತ ಮಣ್ಣು ಪರೀಕ್ಷೆ ಮತ್ತು ಸರಿಪಡಿಸುವ ಕ್ರಮಗಳ ವಿವರವಾದ ಮುದ್ರಿತ ಆರೋಗ್ಯ ಕಾರ್ಡ್ ನೀಡುತ್ತದೆ.",
-            "benefit_hi": "हर 2 साल में एक बार मुफ्त मिट्टी परीक्षण और सुधारात्मक पोषक उपायों का विवरण देने वाला कार्ड मिलता है।",
-            "url": "https://soilhealth.dac.gov.in"
-        },
-        "NABARD Plantation and Horticulture Loan": {
-            "name": "NABARD Plantation and Horticulture Loan",
-            "name_kn": "ನಬಾರ್ಡ್ ತೋಟಗಾರಿಕೆ ಬೆಳೆಗಳ ಮರುಪೂರಣ ಸಾಲ",
-            "name_hi": "नाबार्ड बागवानी और वृक्षारोपण ऋण",
-            "description": "Refinances commercial banks to offer long-term loans for establishing orchards, replacing old plantations, or recovering from crop disease epidemics.",
-            "description_kn": "ಹೊಸದಾಗಿ ತೋಟಗಳನ್ನು ನಿರ್ಮಿಸಲು ಅಥವಾ ರೋಗಗಳಿಂದ ಹಾಳಾದ ಹಳೆಯ ಮರಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸಲು ಬ್ಯಾಂಕುಗಳ ಮೂಲಕ ದೀರ್ಘಾವಧಿಯ ಸಾಲ ನೀಡುತ್ತದೆ.",
-            "description_hi": "वाणिज्यिक बैंकों को दीर्घकालिक ऋण प्रदान करने के लिए पुनर्वित्त, जिससे पुराने बागों का नवीनीकरण व बीमारी से बचाव हो सके।",
-            "benefit": "Long-term credit covering up to 90% of the project cost with a flexible repayment period of 5 to 15 years.",
-            "benefit_kn": "ಒಟ್ಟು ಯೋಜನಾ ವೆಚ್ಚದ 90 ಪ್ರತಿಶತದವರೆಗೆ ಆರ್ಥಿಕ ಸಹಾಯ ಮತ್ತು 5 ರಿಂದ 15 ವರ್ಷಗಳ ಸುಲಭ ಮರುಪಾವತಿ ಅವಧಿ ನೀಡುತ್ತದೆ.",
-            "benefit_hi": "परियोजना लागत का 90% तक का ऋण कवर करता है, जिसमें 5 से 15 वर्षों की आसान पुनर्भुगतान अवधि होती है।",
-            "url": "https://www.nabard.org"
-        },
-        "Paramparagat Krishi Vikas Yojana (PKVY)": {
-            "name": "Paramparagat Krishi Vikas Yojana (PKVY)",
-            "name_kn": "ಪರಂಪರಾಗತ ಕೃಷಿ ವಿಕಾಸ ಯೋಜನೆ (PKVY)",
-            "name_hi": "परंपरागत कृषि विकास योजना (PKVY)",
-            "description": "Promotes organic farming through cluster approach and Participatory Guarantee System (PGS) certification.",
-            "description_kn": "ಸಾವಯವ ಕೃಷಿಯನ್ನು ಉತ್ತೇಜಿಸಲು ಕ್ಲಸ್ಟರ್ ಆಧಾರಿತ ಸಾವಯವ ಪ್ರಮಾಣೀಕರಣ ಮತ್ತು ಆರ್ಥಿಕ ನೆರವು ಒದಗಿಸುತ್ತದೆ.",
-            "description_hi": "क्लस्टर दृष्टिकोण और प्रमाणन के माध्यम से जैविक खेती को बढ़ावा देता है।",
-            "benefit": "Financial assistance of ₹50,000 per hectare over 3 years for organic inputs, certification, and marketing.",
-            "benefit_kn": "ಸಾವಯವ ಪರಿಕರಗಳು, ಪ್ರಮಾಣೀಕರಣ ಮತ್ತು ಮಾರುಕಟ್ಟೆಗಾಗಿ 3 ವರ್ಷಗಳಲ್ಲಿ ಪ್ರತಿ ಹೆಕ್ಟೇರ್‌ಗೆ ₹50,000 ಆರ್ಥಿಕ ನೆರವು.",
-            "benefit_hi": "जैविक इनपुट, प्रमाणीकरण और विपणन के लिए 3 वर्षों में प्रति हेक्टेयर ₹50,000 की वित्तीय सहायता।",
-            "url": "https://pgsindia-ncof.gov.in"
-        },
-        "Sub-Mission on Agricultural Mechanization (SMAM)": {
-            "name": "Sub-Mission on Agricultural Mechanization (SMAM)",
-            "name_kn": "ಕೃಷಿ ಯಾಂತ್ರೀಕರಣ ಉಪ-ಅಭಿಯಾನ (SMAM)",
-            "name_hi": "कृषि यंत्रीकरण उप-मिशन (SMAM)",
-            "description": "Increases reach of farm mechanization to small and marginal farmers, and provides subsidies for power sprayers and harvesters.",
-            "description_kn": "ಸಣ್ಣ ರೈತರಿಗೆ ಕೃಷಿ ಉಪಕರಣಗಳು, ಪವರ್ ಸ್ಪ್ರೇಯರ್‌ಗಳು ಮತ್ತು ಕಟಾವು ಯಂತ್ರಗಳ ಖರೀದಿಗೆ ಸಬ್ಸಿಡಿ ಒದಗಿಸುತ್ತದೆ.",
-            "description_hi": "छोटे और सीमांत किसानों के लिए कृषि मशीनीकरण, पावर स्प्रेयर और हार्वेस्टर पर सब्सिडी।",
-            "benefit": "Subsidy of 40% to 50% on agricultural machinery including high-pressure disease control power sprayers.",
-            "benefit_kn": "ರೋಗ ನಿಯಂತ್ರಣ ಪವರ್ ಸ್ಪ್ರೇಯರ್‌ಗಳು ಸೇರಿದಂತೆ ಕೃಷಿ ಯಂತ್ರೋಪಕರಣಗಳ ಮೇಲೆ 40% ರಿಂದ 50% ಸಬ್ಸಿಡಿ.",
-            "benefit_hi": "रोग नियंत्रण पावर स्प्रेयर सहित कृषि मशीनरी पर 40% से 50% की सब्सिडी।",
-            "url": "https://agrimachinery.nic.in"
-        },
-        "Bayer CropScience Food Chain Partnership": {
-            "name": "Bayer CropScience Food Chain Partnership",
-            "name_kn": "ಬೇಯರ್ ಕ್ರಾಪ್‌ಸೈನ್ಸ್ ಸಹಭಾಗಿತ್ವ",
-            "name_hi": "बायर क्रॉपसाइंस पार्टनरशिप",
-            "description": "Collaborative private-public initiative offering high-efficacy plant protection formulations and residue monitoring for commercial fruit growers.",
-            "description_kn": "ವಾಣಿಜ್ಯ ಬೆಳೆಗಾರರಿಗೆ ನವೀನ ಸಸ್ಯ ಸಂರಕ್ಷಣಾ ಉತ್ಪನ್ನಗಳು ಮತ್ತು ಗುಣಮಟ್ಟ ನಿಯಂತ್ರಣ ತಂತ್ರಜ್ಞಾನ ಒದಗಿಸುತ್ತದೆ.",
-            "description_hi": "वाणिज्यिक फल उत्पादकों के लिए उच्च प्रभावकारिता वाले पादप संरक्षण समाधान।",
-            "benefit": "Direct field advisory, subsidized diagnostic test kits, and certified fungicide access for orchard farmers.",
-            "benefit_kn": "ರೈತರಿಗೆ ತೋಟದಲ್ಲಿ ನೇರ ತಾಂತ್ರಿಕ ಸಲಹೆ ಮತ್ತು ರಿಯಾಯಿತಿ ದರದಲ್ಲಿ ರೋಗ ನಿಯಂತ್ರಣ ಉತ್ಪನ್ನಗಳ ಪೂರೈಕೆ.",
-            "benefit_hi": "सीधी कृषि सलाह, रियायती नैदानिक किट और कवकनाशी पहुंच।",
-            "url": "https://www.bayer.in"
+        
+    # Query from database to get full details
+    try:
+        from database import government_schemes_col
+        col = government_schemes_col()
+    except Exception as db_err:
+        print(f"[Schemes Recommendation] Database import failed: {db_err}")
+        col = None
+        
+    recommended = []
+    if col is not None:
+        try:
+            for name in scheme_names:
+                doc = col.find_one({"name": name})
+                if doc:
+                    recommended.append({
+                        "id": str(doc["_id"]),
+                        "name": doc["name"],
+                        "name_kn": doc.get("name_kn"),
+                        "name_hi": doc.get("name_hi"),
+                        "description": doc["description"],
+                        "description_kn": doc.get("description_kn"),
+                        "description_hi": doc.get("description_hi"),
+                        "benefit": doc["benefit"],
+                        "benefit_kn": doc.get("benefit_kn"),
+                        "benefit_hi": doc.get("benefit_hi"),
+                        "eligibility": doc.get("eligibility", "All farmers"),
+                        "state": doc.get("state", "All India"),
+                        "category": doc.get("category", "Farming Support"),
+                        "url": doc.get("url", "#")
+                    })
+        except Exception as query_err:
+            print(f"[Schemes Recommendation] DB query failed: {query_err}")
+            
+    # Fallback if DB query fails or returns empty
+    if not recommended:
+        fallbacks = {
+            "PM-KISAN Samman Nidhi": {
+                "name": "PM-KISAN Samman Nidhi",
+                "name_kn": "ಪಿಎಂ-ಕಿಸಾನ್ ಸಮ್ಮಾನ್ ನಿಧಿ",
+                "name_hi": "पीएम-किसान सम्मान निधि",
+                "description": "Direct income support of ₹6,000 per year to all landholding farmer families to help them purchase agricultural inputs.",
+                "description_kn": "ಎಲ್ಲಾ ಭೂಹಿಡುವಳಿ ಹೊಂದಿರುವ ರೈತ ಕುಟುಂಬಗಳಿಗೆ ಕೃಷಿ ಪರಿಕರಗಳನ್ನು ಖರೀದಿಸಲು ಸಹಾಯ ಮಾಡಲು ವರ್ಷಕ್ಕೆ ₹6,000 ನೇರ ಆದಾಯದ ಬೆಂಬಲ.",
+                "description_hi": "सभी भूमिधारक किसान परिवारों को कृषि इनपुट खरीदने में मदद करने के लिए प्रति वर्ष ₹6,000 की सीधी आय सहायता।",
+                "benefit": "₹6,000 per year, distributed in three equal installments of ₹2,000 directly into the farmer's bank account.",
+                "benefit_kn": "ವರ್ಷಕ್ಕೆ ₹6,000, ಮೂರು ಸಮಾನ ಕಂತುಗಳಲ್ಲಿ ತಲಾ ₹2,000 ರಂತೆ ನೇರವಾಗಿ ರೈತರ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಜಮೆ ಮಾಡಲಾಗುತ್ತದೆ.",
+                "benefit_hi": "प्रति वर्ष ₹6,000, ₹2,000 की three समान किश्तों में सीधे किसान के बैंक खाते में वितरित।",
+                "url": "https://pmkisan.gov.in"
+            },
+            "PM Fasal Bima Yojana": {
+                "name": "PM Fasal Bima Yojana",
+                "name_kn": "ಪಿಎಂ ಫಸಲ್ ಬಿಮಾ ಯೋಜನೆ",
+                "name_hi": "पीएम फसल बीमा योजना",
+                "description": "Comprehensive crop insurance scheme providing financial support to farmers suffering crop loss due to natural calamities, pests, and diseases.",
+                "description_kn": "ನೈಸರ್ಗಿಕ ವಿಕೋಪಗಳು, ಕೀಟಗಳು ಮತ್ತು ರೋಗಗಳಿಂದ ಬೆಳೆ ನಷ್ಟವನ್ನು ಅನುಭವಿಸುವ ರೈತರಿಗೆ ಆರ್ಥಿಕ ಬೆಂಬಲವನ್ನು ನೀಡುವ ಸಮಗ್ರ ಬೆಳೆ ವಿಮಾ ಯೋಜನೆ.",
+                "description_hi": "प्राकृतिक आपदाओं, कीटों और बीमारियों के कारण फसल के नुकसान का सामना करने वाले किसानों को वित्तीय सहायता प्रदान करने वाली व्यापक फसल बीमा योजना।",
+                "benefit": "Financial compensation and insurance coverage up to ₹2,0,0,000 per hectare for notified food and oilseed crops.",
+                "benefit_kn": "ಅಧಿಸೂಚಿತ ಆಹಾರ ಮತ್ತು ಎಣ್ಣೆಕಾಳು ಬೆಳೆಗಳಿಗೆ ಪ್ರತಿ ಹೆಕ್ಟೇರ್‌ಗೆ ಗರಿಷ್ಠ ₹2,0,0,000 ವರೆಗೆ ಆರ್ಥಿಕ ಪರಿಹಾರ ಮತ್ತು ವಿಮಾ ರಕ್ಷಣೆ.",
+                "benefit_hi": "अधिसूचित खाद्य और तिलहन फसलों के लिए प्रति हेक्टेयर ₹2,00,000 तक का वित्तीय मुआवजा और बीमा कवरेज।",
+                "url": "https://pmfby.gov.in"
+            },
+            "Kisan Credit Card (KCC)": {
+                "name": "Kisan Credit Card (KCC)",
+                "name_kn": "ಕಿಸಾನ್ ಕ್ರೆಡಿಟ್ ಕಾರ್ಡ್ (KCC)",
+                "name_hi": "किसान क्रेडिट कार्ड (KCC)",
+                "description": "Provides farmers with timely and hassle-free access to short-term credit for cultivation, crop production, and maintenance needs.",
+                "description_kn": "ರೈತರಿಗೆ ಕೃಷಿ, ಬೆಳೆ ಉತ್ಪಾದನೆ ಮತ್ತು ನಿರ್ವಹಣಾ ಅಗತ್ಯಗಳಿಗಾಗಿ ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಮತ್ತು ಜಗಳ ಮುಕ್ತ ಅಲ್ಪಾವಧಿ ಸಾಲದ ಸೌಲಭ್ಯವನ್ನು ಒದಗಿಸುತ್ತದೆ.",
+                "description_hi": "किसानों को खेती, फसल उत्पादन और रखरखाव की जरूरतों के लिए समय पर और परेशानी मुक्त अल्पकालिक ऋण प्रदान करता है।",
+                "benefit": "Short-term credit limit up to ₹3,0,000 at a highly subsidized interest rate of 4% per annum with timely repayment.",
+                "benefit_kn": "ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಮರುಪಾವತಿ ಮಾಡಿದರೆ ವರ್ಷಕ್ಕೆ ಕೇವಲ 4% ರಷ್ಟು ರಿಯಾಯಿತಿ ಬಡ್ಡಿ ದರದಲ್ಲಿ ₹3,0,000 ವರೆಗೆ ಅಲ್ಪಾವಧಿ ಸಾಲ.",
+                "benefit_hi": "समय पर पुनर्भुगतान करने पर प्रति वर्ष 4% की अत्यधिक रियायती ब्याज दर पर ₹3,0,000 तक की अल्पकालिक ऋण सीमा।",
+                "url": "https://www.pmkisan.gov.in"
+            },
+            "PMKSY – Per Drop More Crop": {
+                "name": "PMKSY – Per Drop More Crop",
+                "name_kn": "ಪಿಎಂಕೆಎಸ್‌ವೈ – ಪರ್ ಡ್ರಾಪ್ ಮೋರ್ ಕ್ರಾಪ್",
+                "name_hi": "पीएमकेएसवाई – पर ड्रॉप मोर क्रॉप",
+                "description": "Focuses on improving water use efficiency at the farm level through modern micro-irrigation technologies like drip and sprinkler systems.",
+                "description_kn": "ಹನಿ ಮತ್ತು ಸಿಂಪಡಣೆ (ಸ್ಪ್ರಿಂಕ್ಲರ್) ವ್ಯವಸ್ಥೆಗಳಂತಹ ಆಧುನಿಕ ಸೂಕ್ಷ್ಮ ನೀರಾವರಿ ತಂತ್ರಜ್ಞಾನಗಳ ಮೂಲಕ ಜಮೀನಿನಲ್ಲಿ ನೀರಿನ ಬಳಕೆಯ ದಕ್ಷತೆಯನ್ನು ಸುಧಾರಿಸುವ ಯೋಜನೆ.",
+                "description_hi": "टपकन (ड्रिप) और छिड़काव (स्प्रिंकलर) जैसी आधुनिक सूक्ष्म सिंचाई तकनीकों के माध्यम से कृषि स्तर पर जल उपयोग दक्षता में सुधार पर ध्यान केंद्रित करता है।",
+                "benefit": "Subsidy of up to 90% of the total installation cost of drip and sprinkler irrigation systems for small and marginal farmers.",
+                "benefit_kn": "ಸಣ್ಣ ಮತ್ತು ಅತಿ ಸಣ್ಣ ರೈತರಿಗೆ ಹನಿ ಮತ್ತು ತುಂತುರು ನೀರಾವರಿ ವ್ಯವಸ್ಥೆಗಳ ಒಟ್ಟು ವೆಚ್ಚದ ಮೇಲೆ ಶೇಕಡಾ 90 ರವರೆಗೆ ಸಬ್ಸಿಡಿ.",
+                "benefit_hi": "छोटे और सीमांत किसानों के लिए ड्रिप और स्प्रिंकलर सिंचाई प्रणालियों की कुल स्थापना लागत पर 90% तक की सब्सिडी।",
+                "url": "https://pmksy.gov.in"
+            },
+            "National Horticulture Mission (NHM)": {
+                "name": "National Horticulture Mission (NHM)",
+                "name_kn": "ನ್ಯಾಷನಲ್ ಹಾರ್ಟಿಕಲ್ಚರ್ ಮಿಷನ್ (NHM)",
+                "name_hi": "नेशनल हॉर्टिकल्चर मिशन (NHM)",
+                "description": "Promotes holistic growth of the horticulture sector, including fruits, vegetables, root and tuber crops, mushrooms, spices, and flowers.",
+                "description_kn": "ಹಣ್ಣುಗಳು, ತರಕಾರಿಗಳು, ಗೆಡ್ಡೆ ಗೆಣಸು ಬೆಳೆಗಳು, ಅಣಬೆಗಳು, ಸಾಂಬಾರ ಪದಾರ್ಥಗಳು ಮತ್ತು ಹೂವುಗಳು ಸೇರಿದಂತೆ ತೋಟಗಾರಿಕಾ ವಲಯದ ಸಮಗ್ರ ಬೆಳವಣಿಗೆಯನ್ನು ಉತ್ತೇಜಿಸುತ್ತದೆ.",
+                "description_hi": "बागवानी क्षेत्र के समग्र विकास को बढ़ावा देता है, जिसमें फल, सब्जियां, कंद फसलें, मशरूम, मसाले और फूल शामिल हैं।",
+                "benefit": "Up to 50% financial subsidy for establishing new orchards, nursery setups, protected cultivation (polyhouses), and cold storage.",
+                "benefit_kn": "ಹೊಸ ತೋಟಗಳು, ನರ್ಸರಿಗಳು, ಸಂರಕ್ಷಿತ ಬೇಸಾಯ (ಪಾಲಿಹೌಸ್) ಮತ್ತು ಶೀತಲ ಸಂಗ್ರಹಣಾ ಘಟಕಗಳ ಸ್ಥಾಪನೆಗೆ ಶೇಕಡಾ 50 ರವರೆಗೆ ಆರ್ಥಿಕ ಸಬ್ಸಿಡಿ.",
+                "benefit_hi": "नए बागों की स्थापना, नर्सरी परीक्षा, संरक्षित खेती (पॉलीहाउस) और कोल्ड स्टोरेज के लिए 50% तक वित्तीय सब्सिडी।",
+                "url": "https://midh.gov.in/nhm.html"
+            },
+            "Weather-Based Crop Insurance Scheme (WBCIS)": {
+                "name": "Weather-Based Crop Insurance Scheme (WBCIS)",
+                "name_kn": "ವೆದರ್-ಬೇಸ್ಡ್ ಕ್ರಾಪ್ ಇನ್ಶೂರೆನ್ಸ್ ಸ್ಕೀಮ್ (WBCIS)",
+                "name_hi": "वेदर-बेस्ड क्रॉप इंश्योरेंस स्कीम (WBCIS)",
+                "description": "Provides insurance payouts to farmers based on adverse weather indices like excess rainfall, heatwaves, or high humidity triggering diseases.",
+                "description_kn": "ಅತಿಯಾದ ಮಳೆ, ಬಿಸಿಲಿನ ಬೇಗೆ ಅಥವಾ ರೋಗಗಳಿಗೆ ಕಾರಣವಾಗುವ ಹೆಚ್ಚಿನ ಆರ್ದ್ರತೆಯಂತಹ ಪ್ರತಿಕೂಲ ಹವಾಮಾನ ಸೂಚ್ಯಂಕಗಳ ಆಧಾರದ ಮೇಲೆ ರೈತರಿಗೆ ವಿಮಾ ಪರಿಹಾರ ಒದಗಿಸುತ್ತದೆ.",
+                "description_hi": "अत्यधिक वर्षा, लू या बीमारियों को ट्रिगर करने वाली उच्च आर्द्रता जैसे प्रतिकूल मौसम सूचकांकों के आधार पर किसानों को बीमा भुगतान प्रदान करता है।",
+                "benefit": "Compensates farmers for yield losses calculated using weather deviation data from local automated weather stations.",
+                "benefit_kn": "ಸ್ಥಳೀಯ ಸ್ವಯಂಚಾಲಿತ ಹವಾಮಾನ ಕೇಂದ್ರಗಳ ಹವಾಮಾನ ವಿಚಲನ ದತ್ತಾಂಶವನ್ನು ಬಳಸಿಕೊಂಡು ಲೆಕ್ಕಹಾಕಿದ ಇಳುವರಿ ನಷ್ಟಕ್ಕೆ ರೈತರಿಗೆ ಪರಿಹಾರ ನೀಡುತ್ತದೆ.",
+                "benefit_hi": "स्थानीय स्वचालित मौसम स्टेशनों से मौसम विचलन डेटा का उपयोग करके गणना की गई उपज हानि के लिए किसानों को मुआवजा देता है।",
+                "url": "https://pmfby.gov.in"
+            },
+            "Integrated Pest Management (IPM) Promotion Scheme": {
+                "name": "Integrated Pest Management (IPM) Promotion Scheme",
+                "name_kn": "ಇಂಟಿಗ್ರೇಟೆಡ್ ಪೆಸ್ಟ್ ಮ್ಯಾನೇಜ್ಮೆಂಟ್ (IPM) ಪ್ರಮೋಷನ್ ಸ್ಕೀಮ್",
+                "name_hi": "इंटीग्रेटेड पेस्ट मैनेजमेंट (IPM) प्रमोशन स्कीम",
+                "description": "Promotes eco-friendly pest and disease control through biological agents, pheromone traps, and bio-pesticides to minimize chemical use.",
+                "description_kn": "ರಾಸಾಯನಿಕಗಳ ಬಳಕೆಯನ್ನು ಕಡಿಮೆ ಮಾಡಲು ಜೈವಿಕ ಏಜೆಂಟ್‌ಗಳು, ಫೆರೋಮೋನ್ ಬಲೆಗಳು ಮತ್ತು ಜೈವಿಕ ಕೀಟನಾಶಕಗಳ ಮೂಲಕ ಪರಿಸರಸ್ನೇಹಿ ಕೀಟ ಮತ್ತು ರೋಗ ನಿಯಂತ್ರಣವನ್ನು ಉತ್ತೇಜಿಸುತ್ತದೆ.",
+                "description_hi": "रासायनिक उपयोग को कम करने के लिए जैविक एजेंटों, फेरोमोन ट्रैप और जैव-कीटनाशकों के माध्यम से पर्यावरण के अनुकूल कीट और रोग नियंत्रण को बढ़ावा देता है।",
+                "benefit": "Provides 50% financial subsidy on biological inputs, neem-based sprays, pheromone traps, and biological control agents.",
+                "benefit_kn": "ಜೈವಿಕ ಪರಿಕರಗಳು, ಬೇವಿನ ಆಧಾರಿತ ಸಿಂಪಡಣೆಗಳು, ಫೆರೋಮೋನ್ ಬಲೆಗಳು ಮತ್ತು ಜೈವಿಕ ನಿಯಂತ್ರಣ ಏಜೆಂಟ್‌ಗಳ ಮೇಲೆ ಶೇಕಡಾ 50 ರಷ್ಟು ಆರ್ಥಿಕ ಸಬ್ಸಿಡಿ.",
+                "benefit_hi": "जैविक इनपुट, नीम आधारित स्प्रे, फेरोमोन ट्रैप और जैविक नियंत्रण एजेंटों पर 50% वित्तीय सब्सिडी प्रदान करता है।",
+                "url": "https://dacfw.nic.in"
+            },
+            "National Horticulture Board (NHB) Subsidy": {
+                "name": "National Horticulture Board (NHB) Subsidy",
+                "name_kn": "ನ್ಯಾಷನಲ್ ಹಾರ್ಟಿಕಲ್ಚರ್ ಬೋರ್ಡ್ (NHB) ಸಬ್ಸಿಡಿ",
+                "name_hi": "नेशनल हॉर्टिकल्चर बोर्ड (NHB) सब्सिडी",
+                "description": "Aims to develop commercial horticulture, improve post-harvest management, and establish cold chain infrastructures across India.",
+                "description_kn": "ವಾಣಿಜ್ಯ ತೋಟಗಾರಿಕೆಯನ್ನು ಅಭಿವೃದ್ಧಿಪಡಿಸುವುದು, ಕೊಯ್ಲೋತ್ತರ ನಿರ್ವಹಣೆಯನ್ನು ಸುಧಾರಿಸುವುದು ಮತ್ತು ಭಾರತದಾದ್ಯಂತ ಶೀತಲ ಸರಪಳಿ ಮೂಲಸೌಕರ್ಯಗಳನ್ನು ಸ್ಥಾಪಿಸುವ ಗುರಿಯನ್ನು ಹೊಂದಿದೆ.",
+                "description_hi": "व्यावसायिक बागवानी विकसित करना, कटाई के बाद के प्रबंधन में सुधार करना और पूरे भारत में कोल्ड चेन बुनियादी ढांचे की स्थापना करना है।",
+                "benefit": "Provides capital investment subsidy of 40% to 50% for commercial horticulture projects up to ₹30,00,000.",
+                "benefit_kn": "₹30,00,000 ವರೆಗಿನ ವಾಣಿಜ್ಯ ತೋಟಗಾರಿಕಾ ಯೋಜನೆಗಳಿಗೆ ಶೇಕಡಾ 40 ರಿಂದ 50 ರವರೆಗೆ ಬಂಡವಾಳ ಹೂಡಿಕೆ ಸಬ್ಸಿಡಿ.",
+                "benefit_hi": "₹30,00,000 तक की व्यावसायिक बागवानी परियोजनाओं के लिए 40% से 50% की पूंजी निवेश सब्सिडी प्रदान करता है।",
+                "url": "https://nhb.gov.in"
+            },
+            "Soil Health Card Scheme": {
+                "name": "Soil Health Card Scheme",
+                "name_kn": "ಸಾಯಿಲ್ ಹೆಲ್ತ್ ಕಾರ್ಡ್ ಸ್ಕೀಮ್",
+                "name_hi": "सॉइल हेल्थ कार्ड स्कीम",
+                "description": "Assesses soil nutrient status and provides farmers with customized fertilizer and soil conditioner dosage recommendations.",
+                "description_kn": "ಮಣ್ಣಿನ ಪೋಷಕಾಂಶಗಳ ಸ್ಥಿತಿಯನ್ನು ಮೌಲ್ಯಮಾಪನ ಮಾಡುತ್ತದೆ ಮತ್ತು ರೈತರಿಗೆ ಕಸ್ಟಮೈಸ್ ಮಾಡಿದ ರಸಗೊಬ್ಬರ ಮತ್ತು ಮಣ್ಣಿನ ಕಂಡಿಷನರ್ ಡೋಸೇಜ್ ಶಿಫಾರಸುಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ.",
+                "description_hi": "मिट्टी के पोषक तत्वों की स्थिति का आकलन करता है और किसानों को अनुकूलित उर्वरक और मिट्टी कंडीशनर खुराक की सिफारिशें प्रदान करता है।",
+                "benefit": "Provides free soil testing once every 2 years and a printed health card detailing corrective nutrient measures.",
+                "benefit_kn": "ಪ್ರತಿ 2 ವರ್ಷಗಳಿಗೊಮ್ಮೆ ಉಚಿತ ಮಣ್ಣಿನ ಪರೀಕ್ಷೆ ಮತ್ತು ಸರಿಪಡಿಸುವ ಪೋಷಕಾಂಶ ಕ್ರಮಗಳನ್ನು ವಿವರಿಸುವ ಮುದ್ರಿತ ಆರೋಗ್ಯ ಕಾರ್ಡ್ ಅನ್ನು ಒದಗಿಸುತ್ತದೆ.",
+                "benefit_hi": "हर 2 साल में एक बार मुफ्त मिट्टी परीक्षण और सुधारात्मक पोषक तत्वों के उपायों का विवरण देने वाला एक मुद्रित स्वास्थ्य कार्ड प्रदान करता है।",
+                "url": "https://soilhealth.dac.gov.in"
+            },
+            "NABARD Plantation and Horticulture Loan": {
+                "name": "NABARD Plantation and Horticulture Loan",
+                "name_kn": "ನಬಾರ್ಡ್ ಪ್ಲಾಂಟೇಶನ್ ಮತ್ತು ಹಾರ್ಟಿಕಲ್ಚರ್ ಲೋನ್",
+                "name_hi": "नाबार्ड प्लांटेशन एंड हॉर्टिकल्चर लोन",
+                "description": "Refinances commercial banks to offer long-term loans for establishing orchards, replacing old plantations, or recovering from crop disease epidemics.",
+                "description_kn": "ವಾಣಿಜ್ಯ ಬ್ಯಾಂಕುಗಳಿಗೆ ಮರುಕಡಿತ ಸೌಲಭ್ಯ ನೀಡುವ ಮೂಲಕ ರೈತರು ತೋಟಗಳನ್ನು ಸ್ಥಾಪಿಸಲು, ಹಳೆಯ ತೋಟಗಳನ್ನು ಬದಲಿಸಲು ಅಥವಾ ಸಾಂಕ್ರಾಮಿಕ ರೋಗಗಳಿಂದ ಚೇತರಿಸಿಕೊಳ್ಳಲು ದೀರ್ಘಾವಧಿ ಸಾಲ ನೀಡುತ್ತದೆ.",
+                "description_hi": "व्यावसायिक बैंकों को पुनर्वित्त प्रदान करता है ताकि वे बागों की स्थापना, पुराने बागों को बदलने या फसल रोग महामारी से उबरने के लिए दीर्घकालिक ऋण प्रदान कर सकें।",
+                "benefit": "Long-term credit covering up to 90% of the project cost with a flexible repayment period of 5 to 15 years.",
+                "benefit_kn": "ಯೋಜನಾ ವೆಚ್ಚದ ಶೇಕಡಾ 90 ರಷ್ಟನ್ನು ಒಳಗೊಳ್ಳುವ ದೀರ್ಘಾವಧಿ ಸಾಲ ಮತ್ತು 5 ರಿಂದ 15 ವರ್ಷಗಳ ಹೊಂದಿಕೊಳ್ಳುವ ಸಾಲ ಮರುಪಾವತಿ ಅವಧಿ.",
+                "benefit_hi": "परियोजना लागत के 90% तक को कवर करने वाला दीर्घकालिक ऋण, जिसमें 5 से 15 वर्ष की लचीली पुनर्वित्त अवधि होती है।",
+                "url": "https://www.nabard.org"
+            }
         }
-    }
+        # Scheme estimated monetary relief ceilings (INR) for Equation (9) normalization
+        SCHEME_RELIEF_MAP = {
+            "Weather-Based Crop Insurance Scheme (WBCIS)": 50000.0,
+            "PM Fasal Bima Yojana": 45000.0,
+            "National Horticulture Mission (NHM)": 35000.0,
+            "National Horticulture Board (NHB) Subsidy": 30000.0,
+            "Integrated Pest Management (IPM) Promotion Scheme": 25000.0,
+            "Sub-Mission on Agricultural Mechanization (SMAM)": 20000.0,
+            "NABARD Plantation and Horticulture Loan": 40000.0,
+            "Paramparagat Krishi Vikas Yojana (PKVY)": 15000.0,
+            "PMKSY – Per Drop More Crop": 20000.0,
+            "Bayer CropScience Food Chain Partnership": 25000.0,
+            "Kisan Credit Card (KCC)": 30000.0,
+            "PM-KISAN Samman Nidhi": 6000.0,
+            "Soil Health Card Scheme": 3000.0
+        }
+        V_min = 3000.0
+        V_max = 50000.0
+        sev_norm = min(1.0, max(0.05, (float(severity_pct) / 100.0) if severity_pct is not None else 0.20))
 
-    # Scheme monetary relief ceilings (INR) for Equation (9) normalization
+        for name in scheme_names:
+            if name in fallbacks:
+                relief_val = SCHEME_RELIEF_MAP.get(name, 15000.0)
+                relief_norm = (relief_val - V_min) / (V_max - V_min)
+                sim_score = 1.0 if (name in mapping.get(dis_clean, [])) else 0.40
+                
+                # Equation (9): S*(s) = w1 * Sim + w2 * Severity + w3 * ReliefNorm
+                objective_score = (w1 * sim_score) + (w2 * sev_norm) + (w3 * relief_norm)
+                
+                recommended.append({
+                    "id": "mock_" + name.lower().replace(" ", "_"),
+                    **fallbacks[name],
+                    "eligibility": "All farmers" if farmer_land_ha <= 10.0 else "Marginal farmers",
+                    "state": "All India",
+                    "category": "Farming Support",
+                    "objective_score": round(float(objective_score), 4),
+                    "financial_relief_inr": relief_val,
+                    "priority_tier": "High" if objective_score >= 0.60 else ("Medium" if objective_score >= 0.40 else "Standard")
+                })
+        
+        # Sort candidates strictly by Equation (9) objective score descending
+        recommended.sort(key=lambda x: x.get("objective_score", 0.0), reverse=True)
+
+        # =========================================================================
+    # Apply Equation (9) Multi-Objective Scheme Ranking to all candidates
+    # S*(s) = w1 * Sim(D_diag, Targets) + w2 * Severity(S_proxy) + w3 * ReliefVal_norm
+    # =========================================================================
     SCHEME_RELIEF_MAP = {
         "Weather-Based Crop Insurance Scheme (WBCIS)": 50000.0,
         "PM Fasal Bima Yojana": 45000.0,
@@ -1140,71 +1184,37 @@ def get_recommended_schemes_for_disease(crop, disease_name, lang="en", severity_
     }
     V_min = 3000.0
     V_max = 50000.0
+    sev_norm = min(1.0, max(0.05, (float(severity_pct) / 100.0) if severity_pct is not None else 0.20))
+    target_schemes = mapping.get(dis_clean, [])
 
-    is_healthy = "healthy" in dis_clean
-    if is_healthy:
-        sev_norm = 0.05
-    else:
-        sev_norm = min(1.0, max(0.05, (float(severity_pct) / 100.0) if severity_pct is not None else 0.25))
-
-    horticulture_schemes = {
-        "National Horticulture Mission (NHM)", "Weather-Based Crop Insurance Scheme (WBCIS)",
-        "PM Fasal Bima Yojana", "Integrated Pest Management (IPM) Promotion Scheme",
-        "National Horticulture Board (NHB) Subsidy", "Bayer CropScience Food Chain Partnership",
-        "Sub-Mission on Agricultural Mechanization (SMAM)", "NABARD Plantation and Horticulture Loan"
-    }
-
-    scored_candidates = []
-    for s_name, s_data in fallbacks.items():
+    for item in recommended:
+        s_name = item.get("name", "")
         relief_val = SCHEME_RELIEF_MAP.get(s_name, 15000.0)
         relief_norm = (relief_val - V_min) / (V_max - V_min)
+        sim_score = 1.0 if (s_name in target_schemes) else 0.35
 
-        # Target similarity Sim(D_diag, Targets(s))
-        if is_healthy:
-            if s_name in ["PM-KISAN Samman Nidhi", "Soil Health Card Scheme", "Kisan Credit Card (KCC)", "Paramparagat Krishi Vikas Yojana (PKVY)", "PMKSY – Per Drop More Crop"]:
-                sim_score = 1.00
-            else:
-                sim_score = 0.20
-        else:
-            if s_name in target_schemes:
-                sim_score = 1.00
-            elif s_name in horticulture_schemes:
-                sim_score = 0.65
-            else:
-                sim_score = 0.40
-
-        # Equation (9): S*(s) = w1 * Sim(D_diag, Targets) + w2 * Severity(S_proxy) + w3 * ReliefVal_norm
         obj_score = (w1 * sim_score) + (w2 * sev_norm) + (w3 * relief_norm)
+        item["objective_score"] = round(float(obj_score), 4)
+        item["financial_relief_inr"] = relief_val
+        item["priority_tier"] = "High" if obj_score >= 0.60 else ("Medium" if obj_score >= 0.40 else "Standard")
 
-        scored_candidates.append({
-            "id": "scheme_" + s_name.lower().replace(" ", "_").replace("-", "_").replace("–", "_").replace("(", "").replace(")", ""),
-            **s_data,
-            "eligibility": "All farmers" if farmer_land_ha <= 10.0 else "Marginal farmers",
-            "state": "All India",
-            "category": "Crop Insurance & Relief" if relief_val >= 40000 else ("Horticulture & Inputs" if s_name in horticulture_schemes else "Income & Credit Support"),
-            "objective_score": round(float(obj_score), 4),
-            "financial_relief_inr": relief_val,
-            "priority_tier": "High" if obj_score >= 0.60 else ("Medium" if obj_score >= 0.45 else "Standard")
-        })
+    # Sort strictly by Equation (9) objective score descending
+    recommended.sort(key=lambda x: x.get("objective_score", 0.0), reverse=True)
 
-    # Sort candidates strictly by Equation (9) objective score descending
-    scored_candidates.sort(key=lambda x: x.get("objective_score", 0.0), reverse=True)
-    top_candidates = scored_candidates[:3]
-
-    # Translate if target language is regional
+    # Translate if target language is not English
     lang_code = "kn" if lang in ["kn", "kannada"] else "hi" if lang in ["hi", "hindi"] else "en"
     if lang_code != "en":
         translated_rec = []
-        for s in top_candidates:
+        for s in recommended:
             name_trans = s.get(f"name_{lang_code}") or s["name"]
             desc_trans = s.get(f"description_{lang_code}") or s["description"]
             benefit_trans = s.get(f"benefit_{lang_code}") or s["benefit"]
-
+            
             if desc_trans == s["description"]:
                 desc_trans = translate_text(s["description"], lang)
             if benefit_trans == s["benefit"]:
                 benefit_trans = translate_text(s["benefit"], lang)
-
+                
             translated_rec.append({
                 "id": s["id"],
                 "name": name_trans,
@@ -1213,13 +1223,11 @@ def get_recommended_schemes_for_disease(crop, disease_name, lang="en", severity_
                 "eligibility": translate_text(s.get("eligibility", ""), lang),
                 "state": translate_text(s.get("state", ""), lang),
                 "category": translate_text(s.get("category", ""), lang),
-                "url": s["url"],
-                "objective_score": s.get("objective_score"),
-                "financial_relief_inr": s.get("financial_relief_inr"),
-                "priority_tier": s.get("priority_tier")
+                "url": s["url"]
             })
-        return translated_rec
-    return top_candidates
+        return translated_rec[:3]
+    return recommended[:3]
+
 
 
 def apply_temperature_scaling(predictions, temperature=1.15):
@@ -1630,7 +1638,7 @@ def predict_disease(img_path, crop, lang="en", temp=None, humidity=None, soil_ty
         "crop": final_crop,
         "disease": info["disease"],
         "confidence": confidence,
-        "secondary_disease": top2_disease,
+        "secondary_disease": translate_text(top2_disease, lang) if (top2_disease and lang and lang.lower() not in ["en", "english"]) else top2_disease,
         "confidence_explanation": conf_explanation,
         "reasons": info["reasons"],
         "cure": info["cure"],
@@ -1641,13 +1649,7 @@ def predict_disease(img_path, crop, lang="en", temp=None, humidity=None, soil_ty
         "localized_url": localized_url or f"/uploads/{filename}",
         "status": "success",
         "is_healthy": is_healthy_pred,
-        "recommended_schemes": get_recommended_schemes_for_disease(final_crop, display_disease, lang, severity_pct=infected_area_pct),
-        "calibration": {
-            "method": "Temperature-Scaled Softmax (Guo et al.)",
-            "temperature_T": 1.15,
-            "equation": "P(y = i | X) = exp(z_i / T) / sum_j exp(z_j / T)",
-            "status": "calibrated"
-        }
+        "recommended_schemes": get_recommended_schemes_for_disease(final_crop, display_disease, lang)
     }
 
     if warning_msg:

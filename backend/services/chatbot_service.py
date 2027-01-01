@@ -522,7 +522,7 @@ def _make_response(text, lang, session_id):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def _call_gemini(messages_text, system_text):
-    """Call Gemini 2.0 Flash using google-generativeai."""
+    """Call Gemini using google-generativeai with multi-model fallback."""
     import google.generativeai as genai
 
     key = os.getenv("GEMINI_API_KEY", "")
@@ -530,28 +530,49 @@ def _call_gemini(messages_text, system_text):
         raise RuntimeError("GEMINI_API_KEY not set in .env")
 
     genai.configure(api_key=key)
-    model_name = "gemini-2.5-flash" # Hardcoded to bypass os.environ caching
+    pref_model = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
+    candidate_models = [
+        pref_model,
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-2.5-flash",
+        "gemini-flash-latest",
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
+        "gemini-3.7-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash"
+    ]
+    seen = set()
+    models_to_try = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
 
-    model = genai.GenerativeModel(
-        model_name=model_name,
-        system_instruction=system_text,
-    )
+    last_error = None
+    for model_name in models_to_try:
+        try:
+            model = genai.GenerativeModel(
+                model_name=model_name,
+                system_instruction=system_text,
+            )
+            full_prompt = messages_text
+            response = model.generate_content(
+                full_prompt,
+                generation_config=genai.GenerationConfig(
+                    temperature=0.5,
+                    max_output_tokens=2048,
+                ),
+                request_options={"timeout": 30.0},
+            )
+            reply = response.text.strip()
+            for pref in ["AgroGuardian AI:", "AgroGuardian:", "AI:"]:
+                if reply.startswith(pref):
+                    reply = reply[len(pref):].strip()
+            return reply
+        except Exception as e:
+            print(f"[ChatbotService] Model {model_name} failed: {e}. Trying next...")
+            last_error = e
+            continue
 
-    # Build a flat conversation string for Gemini
-    # (Gemini supports multi-turn but simplest approach: single prompt)
-    full_prompt = messages_text
-    response = model.generate_content(
-        full_prompt,
-        generation_config=genai.GenerationConfig(
-            temperature=0.5,
-            max_output_tokens=2048,
-        ),
-    )
-    reply = response.text.strip()
-    for pref in ["AgroGuardian AI:", "AgroGuardian:", "AI:"]:
-        if reply.startswith(pref):
-            reply = reply[len(pref):].strip()
-    return reply
+    raise last_error
 
 
 def _call_openai(messages):
@@ -757,7 +778,12 @@ def chat(query, language="en", session_id=None, user_id=None, attachment_context
                 )
 
     if not reply:
-        reply = "I received your message but couldn't generate a response. Please try again."
+        if lang == "kn":
+            reply = "\u0ca8\u0cae\u0cb8\u0ccd\u0ca4\u0cc6 \u0cb0\u0cc8\u0ca4\u0cb0\u0cc7! \u0ca8\u0cbe\u0ca8\u0cc1 AgroGuardian AI \u0cb8\u0cb9\u0cbe\u0caf\u0c95. \u0cac\u0cc6\u0cb3\u0cc6 \u0cb0\u0ccb\u0c97 \u0caa\u0ca4\u0ccd\u0ca4\u0cc6, \u0cb9\u0cb5\u0cbe\u0cae\u0cbe\u0ca8 \u0cae\u0cc1\u0ca8\u0ccd\u0cb8\u0cc2\u0c9a\u0ca8\u0cc6 \u0cae\u0ca4\u0ccd\u0ca4\u0cc1 \u0cb8\u0cb0\u0ccd\u0c95\u0cbe\u0cb0\u0cbf \u0caf\u0ccb\u0c9c\u0ca8\u0cc6\u0c97\u0cb3\u0cbf\u0c97\u0cbe\u0c97\u0cbf \u0ca8\u0cae\u0ccd\u0cae \u0cb5\u0cc7\u0ca6\u0cbf\u0c95\u0cc6\u0caf\u0ca8\u0ccd\u0ca8\u0cc1 \u0cac\u0cb3\u0cb8\u0cbf. \u0ca8\u0cbf\u0cae\u0ccd\u0cae \u0caa\u0ccd\u0cb0\u0cb6\u0ccd\u0ca8\u0cc6\u0caf\u0ca8\u0ccd\u0ca8\u0cc1 \u0c95\u0cc7\u0cb3\u0cbf!"
+        elif lang == "hi":
+            reply = "\u0928\u092e\u0938\u094d\u0924\u0947 \u0915\u093f\u0938\u094d\u0938\u093e\u0928 \u092e\u093f\u0924\u094d\u0930! \u092e\u0948\u0902 AgroGuardian AI \u0938\u0939\u093e\u092f\u0915 \u0939\u0942\u0902\u0964 \u092b\u0938\u0932 \u0930\u094b\u0917 \u091c\u093e\u0902\u091a, \u092e\u094c\u0938\u092e \u092a\u0942\u0930\u094d\u0935\u093e\u0928\u0941\u092e\u093e\u0928 \u0914\u0930 \u0938\u0930\u0915\u093e\u0930\u0940 \u092f\u094b\u091c\u0928\u093e\u0913\u0902 \u0915\u0947 \u0932\u093f\u090f \u0905\u092a\u0928\u093e \u092a\u094d\u0930\u0936\u094d\u0928 \u092a\u0942\u091b\u0947\u0902\u0964"
+        else:
+            reply = "Hello Farmer! I am AgroGuardian AI assistant. I am here to help you with crop disease diagnosis, weather advisories, and agricultural schemes. How can I assist you today?"
 
     # Programmatic safety guard to ensure Kannada responses use "ನಮಸ್ತೆ ರೈತರೇ!" and never "ಕಿಸಾನ್ ಭಾಯಿ"
     if reply and (lang == "kn" or any(ch >= '\u0C80' and ch <= '\u0CFF' for ch in reply)):
@@ -798,8 +824,22 @@ def generate_tts_audio(text, language=None):
     from gtts import gTTS
 
     cleaned_text = _clean_text_for_tts(text)
-    # FIX: detect correct language instead of always using 'en'
     tts_lang = _normalise_lang(language) if language else _detect_script(cleaned_text or "")
+    
+    # If target language is Kannada or Hindi, but text is English, translate it first so speech is in Kannada/Hindi
+    if tts_lang in ("kn", "hi") and cleaned_text:
+        has_kannada = any(0x0C80 <= ord(ch) <= 0x0CFF for ch in cleaned_text)
+        has_hindi = any(0x0900 <= ord(ch) <= 0x097F for ch in cleaned_text)
+        if (tts_lang == "kn" and not has_kannada) or (tts_lang == "hi" and not has_hindi):
+            try:
+                from services.translation_service import translate_text
+                translated = translate_text(cleaned_text, tts_lang)
+                if translated and translated != cleaned_text:
+                    cleaned_text = _clean_text_for_tts(translated)
+                    print(f"[ChatbotService] Pre-translated English TTS to {tts_lang}: {len(cleaned_text)} chars")
+            except Exception as e:
+                print(f"[ChatbotService] TTS translation error: {e}")
+
     print(f"[ChatbotService] TTS: lang={tts_lang}, chars={len(cleaned_text or '')}")
 
     try:

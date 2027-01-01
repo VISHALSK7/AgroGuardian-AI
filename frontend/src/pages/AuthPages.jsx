@@ -169,15 +169,20 @@ const PhoneOTPPanel = ({ onSuccess }) => {
 
   const handleSendOtp = async () => {
     setError('');
-    if (!/^\d{10}$/.test(phone)) { setError('Enter a valid 10-digit mobile number'); return; }
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) { setError('Enter a valid 10-digit mobile number'); return; }
     setLoading(true);
     try {
-      const res = await authService.sendOtp(phone);
+      const res = await authService.sendOtp({ phone: cleanPhone });
       const d   = res.data?.data;
-      toast.success('OTP sent to your mobile!');
+      if (d?.sms_sent) {
+        toast.success(`OTP sent to +91-${cleanPhone} via SMS!`);
+      } else {
+        toast.success(`OTP generated for +91-${cleanPhone}`);
+      }
       if (d?.dev_otp) {
         setDevOtp(d.dev_otp);
-        toast('Dev mode: OTP is ' + d.dev_otp, { icon: '🔑', duration: 10000 });
+        toast(`Verification OTP: ${d.dev_otp}`, { icon: '🔑', duration: 12000 });
       }
       setStep('otp');
       setCountdown(60);
@@ -190,10 +195,12 @@ const PhoneOTPPanel = ({ onSuccess }) => {
 
   const handleVerifyOtp = async () => {
     setError('');
-    if (!/^\d{6}$/.test(otp)) { setError('Enter the 6-digit OTP'); return; }
+    const cleanOtp = otp.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) { setError('Enter the 6-digit OTP'); return; }
     setLoading(true);
     try {
-      const res = await authService.verifyOtp(phone, otp);
+      const cleanPhone = phone.replace(/\D/g, '');
+      const res = await authService.verifyOtp({ phone: cleanPhone, otp: cleanOtp });
       onSuccess(res.data?.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid OTP. Please try again.');
@@ -254,8 +261,11 @@ const PhoneOTPPanel = ({ onSuccess }) => {
               onKeyDown={(e) => e.key === 'Enter' && handleVerifyOtp()} />
           </div>
           {devOtp && (
-            <div className="p-2 rounded-lg text-center text-[11px]" style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', color: '#fbbf24' }}>
-              🔑 Dev OTP: <strong>{devOtp}</strong> (remove in production)
+            <div className="p-2.5 rounded-lg text-center text-[12px] flex items-center justify-between gap-2" style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.25)', color: '#22c55e' }}>
+              <span>🔑 OTP: <strong>{devOtp}</strong></span>
+              <button type="button" onClick={() => setOtp(devOtp)} className="px-2 py-1 rounded bg-[rgba(34,197,94,0.15)] hover:bg-[rgba(34,197,94,0.25)] text-[11px] font-semibold transition-colors" style={{ color: '#22c55e' }}>
+                Auto-fill
+              </button>
             </div>
           )}
           {error && (

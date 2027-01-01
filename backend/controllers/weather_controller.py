@@ -1,11 +1,11 @@
-"""
-AgroGuardian AI — Weather & Disease Spread Controller
+﻿"""
+AgroGuardian AI - Weather & Disease Spread Controller
 """
 from flask import request
 from utils.helpers import success_response, error_response
 from utils.logger import get_logger
 from services.weather_service import get_forecast, predict_future_risk
-from services.translation_service import translate_text
+from services.translation_service import translate_text, translate_batch
 
 log = get_logger("ctrl.weather")
 
@@ -47,37 +47,68 @@ def predict_future_risk_handler():
 
 
 def _translate_result(result, language):
-    """Translate disease names, causes, cures, and explanations."""
+    """Translate disease names, causes, cures, and explanations using fast batch translation."""
     try:
-        for disease in result.get("diseases", []):
-            # Translate disease name
-            disease["disease_name"] = translate_text(disease.get("disease_name", ""), language)
-
-            # Translate farmer explanation
+        texts_to_translate = {}
+        for idx, disease in enumerate(result.get("diseases", [])):
+            if disease.get("disease_name"):
+                texts_to_translate[f"dis_{idx}"] = disease["disease_name"]
             if disease.get("farmer_explanation"):
-                disease["farmer_explanation"] = translate_text(disease["farmer_explanation"], language)
+                texts_to_translate[f"exp_{idx}"] = disease["farmer_explanation"]
+            if disease.get("why_explanation"):
+                texts_to_translate[f"why_{idx}"] = disease["why_explanation"]
+            if disease.get("risk_level"):
+                texts_to_translate[f"risk_{idx}"] = disease["risk_level"]
 
-            # Translate risk level
-            disease["risk_level"] = translate_text(disease.get("risk_level", ""), language)
-
-            # Translate cause factors
-            for factor in disease.get("cause_factors", []):
-                factor["factor"] = translate_text(factor.get("factor", ""), language)
-                factor["impact"] = translate_text(factor.get("impact", ""), language)
-
-            # Translate remedies (prevention + cure)
             actions = disease.get("recommended_actions", {})
-            for key in actions:
-                if actions[key]:
-                    actions[key] = translate_text(actions[key], language)
+            for key in ["immediate_action", "preventive_action", "chemical_control", "biological_control", "irrigation_control"]:
+                if actions.get(key):
+                    texts_to_translate[f"act_{idx}_{key}"] = actions[key]
 
-            # Translate prevention and cure lists
+            for f_idx, factor in enumerate(disease.get("cause_factors", [])):
+                if factor.get("factor"):
+                    texts_to_translate[f"fac_{idx}_{f_idx}_f"] = factor["factor"]
+                if factor.get("impact"):
+                    texts_to_translate[f"fac_{idx}_{f_idx}_i"] = factor["impact"]
+
             remedies = disease.get("remedies", {})
             if remedies:
-                if remedies.get("prevention"):
-                    remedies["prevention"] = [translate_text(p, language) for p in remedies["prevention"]]
-                if remedies.get("cure"):
-                    remedies["cure"] = [translate_text(c, language) for c in remedies["cure"]]
+                for p_idx, p in enumerate(remedies.get("prevention", [])):
+                    if p:
+                        texts_to_translate[f"rem_p_{idx}_{p_idx}"] = p
+                for c_idx, c in enumerate(remedies.get("cure", [])):
+                    if c:
+                        texts_to_translate[f"rem_c_{idx}_{c_idx}"] = c
+
+        if texts_to_translate:
+            trans = translate_batch(texts_to_translate, language)
+            for idx, disease in enumerate(result.get("diseases", [])):
+                if f"dis_{idx}" in trans:
+                    disease["disease_name"] = trans[f"dis_{idx}"]
+                if f"exp_{idx}" in trans:
+                    disease["farmer_explanation"] = trans[f"exp_{idx}"]
+                if f"why_{idx}" in trans:
+                    disease["why_explanation"] = trans[f"why_{idx}"]
+                if f"risk_{idx}" in trans:
+                    disease["risk_level"] = trans[f"risk_{idx}"]
+
+                actions = disease.get("recommended_actions", {})
+                for key in ["immediate_action", "preventive_action", "chemical_control", "biological_control", "irrigation_control"]:
+                    if f"act_{idx}_{key}" in trans:
+                        actions[key] = trans[f"act_{idx}_{key}"]
+
+                for f_idx, factor in enumerate(disease.get("cause_factors", [])):
+                    if f"fac_{idx}_{f_idx}_f" in trans:
+                        factor["factor"] = trans[f"fac_{idx}_{f_idx}_f"]
+                    if f"fac_{idx}_{f_idx}_i" in trans:
+                        factor["impact"] = trans[f"fac_{idx}_{f_idx}_i"]
+
+                remedies = disease.get("remedies", {})
+                if remedies:
+                    if remedies.get("prevention"):
+                        remedies["prevention"] = [trans.get(f"rem_p_{idx}_{p_idx}", p) for p_idx, p in enumerate(remedies["prevention"])]
+                    if remedies.get("cure"):
+                        remedies["cure"] = [trans.get(f"rem_c_{idx}_{c_idx}", c) for c_idx, c in enumerate(remedies["cure"])]
 
     except Exception as e:
         log.warning(f"Translation error (non-fatal): {e}")

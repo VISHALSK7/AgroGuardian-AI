@@ -291,32 +291,38 @@ const ChatbotPage = () => {
     };
 
     try {
+      const token = localStorage.getItem('ag_token');
+      const authHeader = token ? { 'Authorization': `Bearer ${token}` } : {};
+      const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+
       if (hasImage) {
         const fd = new FormData();
         fd.append('image', attachments.find(a => a.type === 'image').file);
         fd.append('session_id', sessionId);
-        const res = await fetch('/api/chatbot/image', { method: 'POST', body: fd });
+        fd.append('language', currentLanguage);
+        const res = await fetch(`${API_BASE}/chatbot/image`, { method: 'POST', headers: { ...authHeader }, body: fd });
         const data = await res.json();
         if (data.success) addBot(data.data.explanation || data.data.message, { predictions: data.data.predictions || data.data.top_predictions, language: currentLanguage });
-        else addBot('Failed to process the image. Please ensure it is a clear crop photo.');
+        else addBot(data.message || 'Failed to process the image. Please ensure it is a clear crop photo.');
       } else if (documentAttachment?.file) {
         const fd = new FormData();
         fd.append('file', documentAttachment.file);
         fd.append('query', text || 'Analyze this uploaded file for my farm.');
         fd.append('session_id', sessionId);
-        const res = await fetch('/api/chatbot/file', { method: 'POST', body: fd });
+        fd.append('language', currentLanguage);
+        const res = await fetch(`${API_BASE}/chatbot/file`, { method: 'POST', headers: { ...authHeader }, body: fd });
         const data = await res.json();
         if (data.success) addBot(data.data.response, { language: data.data.language });
-        else addBot('Failed to analyze the file. Try a clear image, text, or CSV file.');
+        else addBot(data.message || 'Failed to analyze the file. Try a clear image, text, or CSV file.');
       } else {
-        const res = await fetch('/api/chatbot/', {
+        const res = await fetch(`${API_BASE}/chatbot/`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: text, session_id: sessionId })
+          headers: { 'Content-Type': 'application/json', ...authHeader },
+          body: JSON.stringify({ query: text, session_id: sessionId, language: currentLanguage })
         });
         const data = await res.json();
         if (data.success) addBot(data.data.response, { language: data.data.language });
-        else addBot('I encountered an issue. Please try again.');
+        else addBot(data.message || 'I encountered an issue. Please try again.');
       }
     } catch {
       addBot('Connection error. Please ensure the backend is running.');

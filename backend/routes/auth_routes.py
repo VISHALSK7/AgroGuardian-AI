@@ -24,5 +24,6 @@ auth_bp.route("/notifications",  methods=["GET"]) (auth_required(get_notificatio
 
 @auth_bp.route("/uploads/<path:filename>", methods=["GET"])
 def serve_upload(filename):
-    upload_dir = os.environ.get("UPLOAD_DIR", "uploads")
+    from config import get_config
+    upload_dir = get_config().UPLOAD_DIR
     return send_from_directory(os.path.abspath(upload_dir), filename)

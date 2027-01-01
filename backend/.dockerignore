@@ -1,0 +1,10 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+logs/
+uploads/
+*_model_leakage_free.keras
+.git/

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Volume2, Square } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { translateEnglishWordsAndNumbers } from '../../utils/translations';
+import { API_BASE } from '../../services/api';
 
 
 const VoicePlayer = ({ textToSpeak, label = 'Listen Result' }) => {
@@ -66,7 +67,7 @@ const VoicePlayer = ({ textToSpeak, label = 'Listen Result' }) => {
       // High-quality Backend TTS for Kannada and Hindi
       try {
         setIsPlaying(true);
-        const res = await fetch('/api/chatbot/tts', {
+        const res = await fetch(`${API_BASE}/chatbot/tts`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
