@@ -39,6 +39,11 @@ MODEL_CACHE = {}
 
 def load_cached_model(key, path):
     if key not in MODEL_CACHE:
+        # On low-memory free hosts (e.g. Render 512 MB), keep only 1 Keras model loaded at a time
+        if os.getenv("LOW_MEMORY_MODE", "false").lower() == "true" and MODEL_CACHE:
+            import gc
+            MODEL_CACHE.clear()
+            gc.collect()
         print(f"[DEBUG] Loading model: {key} from {path}")
         MODEL_CACHE[key] = load_model(path, compile=False)
     return MODEL_CACHE[key]

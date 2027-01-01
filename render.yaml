@@ -4,10 +4,12 @@ services:
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    plan: standard
+    plan: free
     envVars:
       - key: FLASK_ENV
         value: production
+      - key: LOW_MEMORY_MODE
+        value: "true"
       - key: PORT
         value: 10000
       - key: SECRET_KEY
